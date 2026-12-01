@@ -29,7 +29,7 @@ def make():
         for s, n in {**h, **gone}.items():
             rows.append((q, src_ids.index(m), stocks.index(s), n, n * close[s].iloc[0]))
     q, i, s, n, v = map(np.array, zip(*rows))
-    rel = Relation("holds", src_ids, stocks, periods, q, i, s, dict(shares=n, value=v), known)
+    rel = Relation("holds", src_ids, stocks, periods, q, i, s, dict(shares=n, value=v), known, source_name="manager")
     return dict(close=close, shares=shares, relations={"holds": rel}), dates, known
 
 
@@ -43,8 +43,8 @@ def test_existing_expressions_are_untouched():
 def test_over_to_stock_is_point_in_time():
     data, dates, known = make()
     with compute_context():
-        own = qex("over('holds', edge('holds', 'shares') / dst('holds', field('shares')))").evaluate(data)
-        n = qex("over('holds', edge('holds', 'shares') > 0, how='count')").evaluate(data)
+        own = qex("over('holds', edge('shares') / dst(field('shares')))").evaluate(data)
+        n = qex("over('holds', edge('shares') > 0, how='count')").evaluate(data)
     a0, b0, a1, a2, b2 = (pd.Timestamp(known[q, i]) for q, i in ((0, 0), (0, 1), (1, 0), (2, 0), (2, 1)))
     before = dates[dates < a0]
     assert own.loc[before].isna().all().all()                       # nothing is known before the first filing
@@ -63,11 +63,10 @@ def test_over_to_stock_is_point_in_time():
 def test_over_to_source_and_prev():
     data, _, _ = make()
     with compute_context():
-        book = qex("over('holds', edge('holds', 'value'), to='source')").evaluate(data)
-        hhi = qex("let w = edge('holds', 'value') / src('holds', over('holds', edge('holds', 'value'), to='source')) "
-                  "in over('holds', w ** 2, to='source')").evaluate(data)
-        traded = qex("over('holds', abs(edge('holds', 'shares') - prev('holds', edge('holds', 'shares'))) "
-                     "* dst('holds', close()), to='source')").evaluate(data)
+        book = qex("over('holds', edge('value'), to='manager')").evaluate(data)
+        hhi = qex("let val = edge('value'), w = val / src(over(val, to='manager')) "
+                  "in over('holds', w ** 2, to='manager')").evaluate(data)
+        traded = qex("let n = edge('shares') in over('holds', abs(n - prev(n)) * dst(close()), to='manager')").evaluate(data)
     assert book.loc["2020-03-31", "A"] == 2000 and book.loc["2020-06-30", "A"] == 1400
     assert np.isnan(book.loc["2020-06-30", "B"])                    # no snapshot: missing, not 0
     assert hhi.loc["2020-03-31", "A"] == pytest.approx(0.5) and hhi.loc["2020-03-31", "B"] == pytest.approx(1)
@@ -79,13 +78,13 @@ def test_over_to_source_and_prev():
 
 def test_rank_across_sources_needs_known():
     data, dates, known = make()
-    book = "over('holds', edge('holds', 'value'), to='source')"
+    book = "over('holds', edge('value'), to='manager')"
     with pytest.raises(ValueError, match="known"):
         qex(f"rank({book})")
-    s = qex(f"over('holds', edge('holds', 'shares') * src('holds', rank(known('holds', {book}))))")
+    s = qex(f"over(edge('shares') * src(rank(known({book}))))")
     assert domain(s) == (STOCK, None)
     with compute_context():
-        daily = qex(f"known('holds', {book})").evaluate(data)
+        daily = qex(f"known({book})").evaluate(data)
         out = s.evaluate(data)
     a0, b0 = pd.Timestamp(known[0, 0]), pd.Timestamp(known[0, 1])
     assert daily.loc[a0, "A"] == 2000 and np.isnan(daily.loc[a0, "B"]) and daily.loc[b0, "B"] == 2000
@@ -97,13 +96,34 @@ def test_rank_across_sources_needs_known():
 def test_domains_are_checked_when_parsed():
     assert domain(qex("edge('holds', 'shares')")) == (EDGE, "holds")
     assert domain(qex("over('holds', edge('holds', 'shares'), to='source')")) == (SNAP, "holds")
-    assert domain(qex("known('holds', over('holds', edge('holds', 'shares'), to='source'))")) == (DAILY, "holds")
+    assert domain(qex("known(over('holds', edge('shares'), to='source'))")) == (DAILY, "holds")
     assert domain(qex("over('holds', edge('holds', 'shares') * (1 / 3), to='source') <= 1 / 3")) == (SNAP, "holds")
     for bad, word in [("edge('holds', 'shares') + close()", "combines"),
                       ("ts_mean(edge('holds', 'shares'), 4)", "prev"),
                       ("rank(edge('holds', 'shares'))", "add them up"),
                       ("over('holds', close())", "edges"),
                       ("src('holds', close())", "sources"),
-                      ("dst('holds', edge('holds', 'shares'))", "stock expression")]:
+                      ("dst('holds', edge('shares'))", "stock expression")]:
         with pytest.raises(ValueError, match=word):
             qex(bad)
+
+
+def test_the_relation_is_named_once():
+    data, _, _ = make()
+    long = qex("over('holds', edge('holds', 'shares') / dst('holds', field('shares')))")
+    short = qex("let stake = edge('shares') / dst(field('shares')) in over('holds', stake)")
+    assert short._cache_key() == long._cache_key()                 # the same expression, and the same cache
+    with compute_context():
+        assert short.evaluate(data).equals(long.evaluate(data))
+    with pytest.raises(ValueError, match="name it once"):
+        qex("edge('shares') * 2")
+    with pytest.raises(ValueError, match="more than one relation"):
+        qex("over('holds', edge('shares')) + over('trades', edge('trades', 'value'))")
+    with pytest.raises(ValueError, match="to='manager'"):
+        qex("over('holds', edge('shares'), to='stok')").evaluate(data)
+
+
+def test_a_refusal_reads_as_the_expression_was_written():
+    with pytest.raises(ValueError) as e:
+        qex("let stake = edge('shares') / dst(field('shares')) in over('holds', stake) + edge('shares')")
+    assert "over('holds', edge('shares') / dst(field('shares')))" in str(e.value) and "combines" in str(e.value)

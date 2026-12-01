@@ -77,19 +77,19 @@ def _check(s: Signal, seen: dict):
     elif isinstance(s, R.Edge):
         out = (EDGE, s.rel)
     elif isinstance(s, R.Dst):
-        need(s.x, (STOCK,), None, f"dst('{s.rel}', x) carries a stock expression onto the edges")
+        need(s.x, (STOCK,), None, f"dst(x) carries a stock expression onto the edges")
         out = (EDGE, s.rel)
     elif isinstance(s, R.Src):
-        need(s.m, (SNAP, DAILY), s.rel, f"src('{s.rel}', m) carries a value of {s.rel}'s sources onto their edges")
+        need(s.m, (SNAP, DAILY), s.rel, f"src(m) carries a value of {s.rel}'s sources onto their edges")
         out = (EDGE, s.rel)
     elif isinstance(s, R.Prev):
-        need(s.e, (EDGE,), s.rel, f"prev('{s.rel}', e) takes a value of {s.rel}'s edges")
+        need(s.e, (EDGE,), s.rel, f"prev(e) takes a value of {s.rel}'s edges")
         out = (EDGE, s.rel)
     elif isinstance(s, R.Over):
-        need(s.e, (EDGE,), s.rel, f"over('{s.rel}', e) adds up a value of {s.rel}'s edges")
-        out = (SNAP, s.rel) if s.to == "source" else (STOCK, None)
+        need(s.e, (EDGE,), s.rel, f"over(e) adds up a value of {s.rel}'s edges")
+        out = (STOCK, None) if s.to == "stock" else (SNAP, s.rel)
     elif isinstance(s, R.Known):
-        need(s.m, (SNAP,), s.rel, f"known('{s.rel}', m) takes a per-snapshot value of {s.rel}'s sources")
+        need(s.m, (SNAP,), s.rel, f"known(m) takes a per-snapshot value of {s.rel}'s sources")
         out = (DAILY, s.rel)
     else:
         parts = [(c, _check(c, seen)) for c in children(s)]
@@ -112,16 +112,16 @@ def _check(s: Signal, seen: dict):
                 out = first
             elif series:
                 raise ValueError(f"{_label(s)}: a time-series operator has no meaning on edges; an edge's value in its "
-                                 f"source's previous snapshot is prev('{first[1]}', e)")
+                                 f"source's previous snapshot is prev(e)")
             elif cross and first[0] == DAILY:
                 out = first
             elif cross and first[0] == SNAP:
                 raise ValueError(f"{_label(s)} compares {first[1]}'s sources across one period's snapshots, which are "
-                                 f"not all known on one day: write it on known('{first[1]}', ...), which compares the "
+                                 f"not all known on one day: write it on known(...), which compares the "
                                  f"sources current each day")
             elif cross:
                 raise ValueError(f"{_label(s)}: a cross-sectional operator has no meaning on edges; add them up first "
-                                 f"(over('{first[1]}', e, to='source') or to='stock')")
+                                 f"(over(e, to='source') or over(e))")
             else:
                 raise ValueError(f"{_label(s)}: {name} works on stocks only, and its input is about {_say(first)}")
     seen[id(s)] = out

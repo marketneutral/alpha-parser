@@ -38,15 +38,20 @@ Nothing aggregated.
 
 | operator | gives | meaning |
 |---|---|---|
-| `edge('holds', 'shares')` | edges | an attribute of each edge |
-| `dst('holds', x)` | edges | a stock expression on the edges: its value at the end of each snapshot's period |
-| `src('holds', m)` | edges | a source expression on its edges |
-| `prev('holds', e)` | edges | the same edge in the source's previous snapshot: 0 if it had one without the edge, missing if it had none |
-| `over('holds', e, to='source')` | snapshots | each snapshot's edges added up |
-| `over('holds', e, to='stock')` | stocks | the edges into each stock added up, each day, over each source's current snapshot |
-| `known('holds', m)` | sources, daily | each source's current snapshot's value, day by day |
+| `edge('shares')` | edges | an attribute of each edge |
+| `dst(x)` | edges | a stock expression on the edges: its value at the end of each snapshot's period |
+| `src(m)` | edges | a source expression on its edges |
+| `prev(e)` | edges | the same edge in the source's previous snapshot: 0 if it had one without the edge, missing if it had none |
+| `over(e, to='manager')` | snapshots | each snapshot's edges added up |
+| `over(e)` | stocks | the edges into each stock added up, each day, over each source's current snapshot |
+| `known(m)` | sources, daily | each source's current snapshot's value, day by day |
 
-`over` takes `how='sum'` (default), `'count'` (edges with a value that is not 0 or missing) or `'mean'`.
+`over` takes `how='sum'` (default), `'count'` (edges with a value that is not 0 or missing) or `'mean'`; `to=` is
+`'stock'` (default), `'source'`, or the relation's own word for its sources (`'manager'` for `holds`).
+
+**The relation is named once.** Every operator takes the relation's name first (`over('holds', e)`,
+`edge('holds', 'shares')`); one written without it belongs to the relation the expression names elsewhere, usually in
+the last `over`. An expression that names two relations must name each operator's; one that names none is refused.
 
 Every existing operator is unchanged and works wherever it has a meaning: arithmetic, comparisons, `where`, the math
 functions edge by edge or snapshot by snapshot; time-series operators along a source's snapshots
@@ -71,26 +76,26 @@ stocks. An expression with no relation operator is not checked at all.
 ## Examples (13F: `holds`, managers to stocks)
 
 ```
-holders   = over('holds', edge('holds', 'shares') / dst('holds', field('shares')) > 0, how='count')
-ownership = over('holds', edge('holds', 'shares') / dst('holds', field('shares')))
+ownership = over('holds', edge('shares') / dst(field('shares')))
+holders   = over('holds', edge('shares') / dst(field('shares')) > 0, how='count')
 ```
 
 Fast money, the crowding score, whole:
 
 ```
-let stake  = edge('holds', 'shares') / dst('holds', field('shares')),
-    val    = edge('holds', 'value'),
-    book   = over('holds', val, to='source'),
-    w      = val / src('holds', book),
-    hhi    = over('holds', w ** 2, to='source'),
-    traded = over('holds', abs(stake - prev('holds', stake)) * dst('holds', field('mcap')), to='source'),
-    turn   = ts_mean(traded / ((book + delay(book, 1)) / 2), 4),
+let stake  = edge('shares') / dst(field('shares')),          # each holding as a share of the company
+    val    = edge('value'),
+    book   = over(val, to='manager'),                        # a manager's book, per 13F
+    w      = val / src(book),                                # a holding's weight in its book
+    hhi    = over(w ** 2, to='manager'),                     # the manager's concentration
+    traded = over(abs(stake - prev(stake)) * dst(field('mcap')), to='manager'),
+    turn   = ts_mean(traded / ((book + delay(book, 1)) / 2), 4),      # its turnover, last 4 quarters
     cw     = field('mcap') / sqrt(group_sum(field('mcap') ** 2, 'all')),
-    sim    = over('holds', w * dst('holds', cw), to='source') / sqrt(hhi),
-    pt = rank(known('holds', turn)), ph = rank(known('holds', hhi)), ps = rank(known('holds', sim)),
+    sim    = over(w * dst(cw), to='manager') / sqrt(hhi),    # its similarity to the market
+    pt = rank(known(turn)), ph = rank(known(hhi)), ps = rank(known(sim)),
     indexer = ((pt <= 1 / 3) & (ph <= 1 / 3)) | (ps >= 0.8),
     weight  = where(indexer, 0, pt ** 3 * ph)
-in over('holds', min(stake, 0.05) * src('holds', weight))
+in over('holds', min(stake, 0.05) * src(weight))
 ```
 
 The cap (0.05), the powers, who counts as index-like and the reference group are all written, so an alpha can change
@@ -123,7 +128,6 @@ study ranks among a quarter's filers, including those not yet filed), stakes are
 - One relation shape (snapshots). Event relations (insider trades: `over(..., window=)`) and intervals (roles) are
   designed, not built.
 - An edge's split-adjusted shares are not in the relation yet, so turnover is from stakes.
-- The relation's name is repeated in every call; a shorter syntax is a later choice.
 - The documentation tests fail until the six operators have reference entries (4 tests); every other test passes.
 
 ## Rules for adoption

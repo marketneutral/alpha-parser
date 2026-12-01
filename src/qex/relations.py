@@ -7,19 +7,28 @@ to a stock: a manager HOLDS a stock (13F), an insider TRADES one. With it, an ex
     a source     one value per source snapshot (a manager's 13F for a quarter), or per date and source
     an edge      one value per edge of a snapshot (one holding in one 13F)
 
-and five operators move between them. With `holds` the relation's name in the data (data['relations']['holds']):
+and six operators move between them. With `holds` a relation in the data (data['relations']['holds']), whose
+sources are managers:
 
-    edge('holds', 'shares')        an attribute of each edge                                             -> edge
-    dst('holds', x)                a stock expression carried onto the edges: its value at the end of
+    edge('shares')                 an attribute of each edge                                             -> edge
+    dst(x)                         a stock expression carried onto the edges: its value at the end of
                                    each snapshot's period (shares outstanding at the quarter's end)       -> edge
-    src('holds', m)                a source expression carried onto its edges                             -> edge
-    prev('holds', e)               the same edge in the source's previous snapshot: 0 if the source had
+    src(m)                         a source expression carried onto its edges                             -> edge
+    prev(e)                        the same edge in the source's previous snapshot: 0 if the source had
                                    one and the edge was not in it, missing if it had none                 -> edge
-    over('holds', e, to='source')  the edges of each snapshot added up: one value per snapshot           -> source
-    over('holds', e, to='stock')   the edges into each stock added up, day by day, over each source's
-                                   current snapshot                                                      -> stock
-    known('holds', m)              a per-snapshot source value day by day: each source's current
+    over(e, to='manager')          the edges of each snapshot added up: one value per snapshot           -> source
+    over(e)                        the edges into each stock added up, day by day, over each source's
+                                   current snapshot (to='stock', the default)                            -> stock
+    known(m)                       a per-snapshot source value day by day: each source's current
                                    snapshot's value                                                      -> source, daily
+
+The relation is named once. Every operator takes its name first (over('holds', e), edge('holds', 'shares')); one
+written without it belongs to the relation the expression names elsewhere:
+
+    let stake = edge('shares') / dst(field('shares')) in over('holds', stake)
+
+An expression that names two relations must name each operator's; one that names none is refused. to= is 'stock',
+'source', or the relation's own word for its sources ('manager').
 
 how='sum' (the default), 'count' (edges with a value that is not 0 or missing) or 'mean'.
 
@@ -40,7 +49,7 @@ a relation operator is computed with no universe.
 
 A snapshot's edges include the ones that ended: a stock in the source's previous snapshot and not in this one is an
 edge here with its attributes 0, so a change (edge less prev) sees an exit. Count holdings with a condition
-(over('holds', edge('holds', 'shares') > 0, to='stock', how='count')), not with a bare 1.
+(over('holds', edge('shares') > 0, how='count')), not with a bare 1.
 """
 from contextlib import contextmanager
 from typing import Dict, Optional
@@ -61,10 +70,12 @@ class Relation:
     sources, targets: the source ids and the stocks (pd.Index); periods: the snapshots' period ends, ascending
     (pd.DatetimeIndex). Per edge: period, source, target (integer codes into those) and attrs {name: values}. known:
     periods x sources, the session from which each snapshot counts (NaT: the source has none for the period).
-    stale_days: a snapshot counts while its period ended at most this many days before."""
+    stale_days: a snapshot counts while its period ended at most this many days before. source_name: what its sources
+    are ('manager'), accepted by over(..., to=)."""
 
-    def __init__(self, name, sources, targets, periods, period, source, target, attrs, known, stale_days=200):
-        self.name = name
+    def __init__(self, name, sources, targets, periods, period, source, target, attrs, known, stale_days=200,
+                 source_name="source"):
+        self.name, self.source_name = name, source_name
         self.sources, self.targets, self.periods = pd.Index(sources), pd.Index(targets), pd.DatetimeIndex(periods)
         order = np.lexsort((period, target, source))               # by source, stock, period: an edge's past is the row before
         self.period = np.asarray(period)[order].astype(np.int32)
@@ -110,6 +121,9 @@ class Relation:
 
 
 def relation(data, name) -> Relation:
+    if name is None:
+        raise ValueError("this expression's relation is not named: name it once, as over('holds', ...), and parse it "
+                         "with qex() (or call relations.bind on a signal built in Python)")
     try:
         rels = data["relations"]
     except Exception:
@@ -171,8 +185,11 @@ def _running(add: np.ndarray, rem: np.ndarray) -> np.ndarray:
 class Edge(Signal):
     """edge(rel, attr): an attribute of each edge."""
 
-    def __init__(self, rel: str, attr: str):
+    def __init__(self, rel: Optional[str], attr: str):
         self.rel, self.attr = rel, attr
+
+    def _label(self, label):
+        return f"edge('{self.attr}')"
 
     def _compute(self, data):
         r = relation(data, self.rel)
@@ -189,6 +206,9 @@ class Dst(Signal):
 
     def __init__(self, rel: str, x: Signal):
         self.rel, self.x = rel, x
+
+    def _label(self, label):
+        return f"dst({label(self.x)})"
 
     def _compute(self, data):
         r = relation(data, self.rel)
@@ -209,6 +229,9 @@ class Src(Signal):
 
     def __init__(self, rel: str, m: Signal):
         self.rel, self.m = rel, m
+
+    def _label(self, label):
+        return f"src({label(self.m)})"
 
     def _compute(self, data):
         from .domains import domain, DAILY
@@ -237,6 +260,9 @@ class Prev(Signal):
     def __init__(self, rel: str, e: Signal):
         self.rel, self.e = rel, e
 
+    def _label(self, label):
+        return f"prev({label(self.e)})"
+
     def _compute(self, data):
         r = relation(data, self.rel)
         v = _edge_values(_inner(self.e, data), r)
@@ -251,17 +277,24 @@ class Over(Signal):
     """over(rel, e, to=, how=): the edges added up, per snapshot (to='source') or per stock and day (to='stock')."""
 
     def __init__(self, rel: str, e: Signal, to: str = "stock", how: str = "sum"):
-        if to not in ("source", "stock"):
-            raise ValueError(f"over() adds a relation's edges up to='source' or to='stock', not {to!r}")
+        if not isinstance(to, str):
+            raise ValueError("over()'s to= is 'stock' or the relation's sources ('source', or its own word for them)")
         if how not in HOWS:
             raise ValueError(f"over() takes how='sum', 'count' or 'mean', not {how!r}")
         self.rel, self.e, self.to, self.how = rel, e, to, how
 
+    def _label(self, label):
+        opts = ([f"to='{self.to}'"] if self.to != "stock" else []) + ([f"how='{self.how}'"] if self.how != "sum" else [])
+        return f"over({', '.join([repr(self.rel), label(self.e)] + opts)})"
+
     def _compute(self, data):
         r = relation(data, self.rel)
+        if self.to not in ("stock", "source", r.source_name):
+            raise ValueError(f"over('{self.rel}', ..., to={self.to!r}): {self.rel}'s edges add up to='stock' or "
+                             f"to='{r.source_name}'")
         v = _edge_values(_inner(self.e, data), r).astype(float)
         ok = np.isfinite(v)
-        if self.to == "source":
+        if self.to != "stock":
             P, S = len(r.periods), len(r.sources)
             flat = r.period.astype(np.int64) * S + r.source
             tot = np.bincount(flat[ok], weights=v[ok], minlength=P * S).reshape(P, S)
@@ -300,6 +333,9 @@ class Known(Signal):
     def __init__(self, rel: str, m: Signal):
         self.rel, self.m = rel, m
 
+    def _label(self, label):
+        return f"known({label(self.m)})"
+
     def _compute(self, data):
         r = relation(data, self.rel)
         M = _inner(self.m, data).reindex(index=r.periods, columns=r.sources).to_numpy(dtype=float)
@@ -323,36 +359,83 @@ class Known(Signal):
         return ("Known", self.rel, self.m._cache_key())
 
 
-def edge(rel: str, attr: str) -> Edge:
-    """An attribute of each edge of a relation."""
+def _split(args, what):
+    """(relation or None, the rest): the relation's name comes first when it is given."""
+    args = list(args)
+    rel = args.pop(0) if len(args) == what + 1 and isinstance(args[0], str) else None
+    if len(args) != what:
+        raise ValueError("a relation operator takes the relation's name (once in an expression is enough) and then "
+                         "its argument, as over('holds', e) or edge('shares')")
+    return rel, args
+
+
+def edge(*args) -> Edge:
+    """edge('shares') or edge('holds', 'shares'): an attribute of each edge of a relation."""
+    rel, (attr,) = _split(args, 1)
+    if not isinstance(attr, str):
+        raise ValueError("edge() takes an attribute's name, as edge('shares')")
     return Edge(rel, attr)
 
 
-def dst(rel: str, x) -> Dst:
-    """A stock expression on a relation's edges: its value at the end of each snapshot's period."""
+def _one(cls, args):
     from .operators import _ensure_signal
-    return Dst(rel, _ensure_signal(x))
+    rel, (x,) = _split(args, 1)
+    if isinstance(x, str):
+        raise ValueError(f"{cls.__name__.lower()}() takes an expression, as {cls.__name__.lower()}(x)")
+    return cls(rel, _ensure_signal(x))
 
 
-def src(rel: str, m) -> Src:
-    """A source expression on its edges."""
+def dst(*args) -> Dst:
+    """dst(x): a stock expression on a relation's edges, its value at the end of each snapshot's period."""
+    return _one(Dst, args)
+
+
+def src(*args) -> Src:
+    """src(m): a source expression on its edges."""
+    return _one(Src, args)
+
+
+def prev(*args) -> Prev:
+    """prev(e): the same edge in the source's previous snapshot."""
+    return _one(Prev, args)
+
+
+def known(*args) -> Known:
+    """known(m): a per-snapshot source value day by day."""
+    return _one(Known, args)
+
+
+def over(*args, to: str = "stock", how: str = "sum") -> Over:
+    """over(e) or over('holds', e): a relation's edges added up, per stock and day (to='stock') or per snapshot
+    (to='source' or the relation's word for its sources)."""
     from .operators import _ensure_signal
-    return Src(rel, _ensure_signal(m))
-
-
-def prev(rel: str, e) -> Prev:
-    """The same edge in the source's previous snapshot."""
-    from .operators import _ensure_signal
-    return Prev(rel, _ensure_signal(e))
-
-
-def over(rel: str, e, to: str = "stock", how: str = "sum") -> Over:
-    """A relation's edges added up, per snapshot (to='source') or per stock and day (to='stock')."""
-    from .operators import _ensure_signal
+    rel, (e,) = _split(args, 1)
     return Over(rel, _ensure_signal(e), to, how)
 
 
-def known(rel: str, m) -> Known:
-    """A per-snapshot source value day by day."""
-    from .operators import _ensure_signal
-    return Known(rel, _ensure_signal(m))
+def bind(signal: Signal) -> Signal:
+    """Give every relation operator written without a relation the one the expression names. Refused when it names
+    none, or names two and leaves some operator's unsaid."""
+    from .missing import children
+    nodes, seen, stack = [], set(), [signal]
+    while stack:
+        s = stack.pop()
+        if id(s) in seen:
+            continue
+        seen.add(id(s))
+        if isinstance(s, (Edge, Dst, Src, Prev, Over, Known)):
+            nodes.append(s)
+        stack.extend(children(s))
+    loose = [s for s in nodes if s.rel is None]
+    if not loose:
+        return signal
+    named = sorted({s.rel for s in nodes if s.rel is not None})
+    if not named:
+        raise ValueError("this expression uses a relation and does not name it: name it once, as over('holds', ...) "
+                         "or edge('holds', 'shares')")
+    if len(named) > 1:
+        raise ValueError(f"this expression names {' and '.join(named)}: with more than one relation, every relation "
+                         f"operator says which it is about, as edge('{named[0]}', ...)")
+    for s in loose:
+        s.rel = named[0]
+    return signal

@@ -583,7 +583,8 @@ def qex(expression: str) -> Signal:
     from .kinds import check                          # labels only where labels belong, before anything runs
     from .domains import domain                       # with relations: the parts are about the same thing
     parser = QexParser()
-    signal = check(parser.parse(expression))
+    from .relations import bind                       # a relation named once is every relation operator's
+    signal = bind(check(parser.parse(expression)))
     domain(signal)
     return signal
 

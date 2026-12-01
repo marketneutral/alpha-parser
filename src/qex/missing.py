@@ -95,6 +95,8 @@ def label(signal: Signal, nested: bool = False) -> str:
         return repr(signal.value) if isinstance(signal.value, str) else f"{signal.value:g}" if isinstance(signal.value, (int, float)) else str(signal.value)
     if isinstance(signal, _dt.Field):
         return f"{signal.name}()" if signal.name in ("close", "open", "high", "low") else f"field('{signal.name}')"
+    if hasattr(signal, "_label"):                               # a node that says how it is written (relations.py)
+        return signal._label(label)
     name = type(signal).__name__
     from .estimate import EstimateFit, EstimateOutput
     if isinstance(signal, (EstimateOutput, EstimateFit)):        # as its named operator writes it, or estimate(...)
