@@ -26,6 +26,7 @@ from .conditional import where, coalesce
 from .groups import (group, group_rank, group_demean, group_count_valid, group_std, group_sum, group_quantile,
                      group_cross, identifier, group_gaussrank)
 from .operators import log, exp, abs_, sign, sqrt, power, max_, min_
+from .relations import edge, dst, src, prev, over, known
 
 
 class QexParser:
@@ -123,6 +124,9 @@ class QexParser:
             'coalesce': coalesce,
             'latch': latch,
             'days_since': days_since,
+
+            # Relations (relations.py): edges between entities
+            'edge': edge, 'dst': dst, 'src': src, 'prev': prev, 'over': over, 'known': known,
 
             # Group ops
             'group': group,
@@ -475,6 +479,7 @@ KEYWORDS = {
     "estimate": (),                                  # any option the named estimator takes: checked by estimate()
     "ts_match": ("metric", "within", "matching", "rebalance", "min_overlap"),
     "ts_match_score": ("metric", "within", "matching", "rebalance", "min_overlap", "stat"),
+    "over": ("to", "how", "window"),
 }
 POSITIONAL_ORDER = {
     "ts_match": ("value", "key", "lookback", "metric", "within", "matching", "rebalance", "min_overlap"),
@@ -576,8 +581,12 @@ def qex(expression: str) -> Signal:
         signal = qex("rank(-returns(20) / volatility(60))")
     """
     from .kinds import check                          # labels only where labels belong, before anything runs
+    from .domains import domain                       # with relations: the parts are about the same thing
     parser = QexParser()
-    return check(parser.parse(expression))
+    from .relations import bind                       # a relation named once is every relation operator's
+    signal = bind(check(parser.parse(expression)))
+    domain(signal)
+    return signal
 
 
 # Backwards compatibility alias

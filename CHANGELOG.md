@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.25.0
+
+**Relations: expressions over the edges between entities.** Some facts are not about a stock: a 13F says what a
+manager holds, a Form 4 what an insider traded. A relation brings them into qex as dated edges from a source to a
+stock, so that the data carries facts and every choice (a threshold, a window, a weighting) is written in the
+expression. Experimental: the operators and their names may still change.
+
+- `relations.Relation` (snapshots: a manager's 13F for a quarter, current from the session it is known while it is
+  the source's latest) and `relations.Events` (dated events: an insider's trades), in `data['relations'][name]`.
+- Six operators: `edge(attribute)`, `dst(x)`, `src(m)`, `prev(e)`, `over(e, to='stock', how='sum', window=)` and
+  `known(m)`. The relation is named once in an expression (`over('holds', e)`); every other operator takes it from
+  there. `over` adds up, counts, averages, and for events counts the distinct sources in a window.
+- `domains.domain(signal)`: what an expression is about (stocks, a source's snapshots, sources by day, edges),
+  checked when it is parsed. A cross-sectional operator is refused on per-snapshot values and allowed on
+  `known(...)`: the sources' snapshots for a period are not all known on one day.
+- The look-ahead check (`adjust.check`) follows adjustment through a relation: `dst(close())` is an adjusted level
+  on each edge.
+- `docs/language/ops/relations.md` (an entry and examples per operator, recipes), `docs/design/relations.md`.
+
+On real data: institutional ownership and holder counts equal a vendor-style panel's fields on every stock; five
+windowed insider fields equal on about 8 million stock-days each; a crowding score that needed its own pipeline is
+one expression. **Nothing changes for an expression that uses none of these operators**: its values, its cache key
+and its complexity are what they were. Not yet: a "largest n" aggregate, events added up to a source, 64-bit edge
+values.
+
 ## 0.24.0
 
 **The learned estimators move out of qex.** `stump`, `stump_xs` and `tree` (with its regularizers and its realized
