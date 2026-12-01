@@ -19,6 +19,9 @@ exponent through an expression:
     comparing with a constant needs exponent 0
     every cross-sectional and group operator needs exponent 0 in what it compares
 
+    a relation's operators (relations.py) keep it: dst(close()) is an adjusted level on each edge, over(e) of it is
+    the stock's adjusted level still, and over(e, to='source'), which adds up edges of different stocks, needs 0
+
 so close() / ts_max(close(), 252) is fine (0), close() * volume is dollars traded (0), and rank(close()) is not.
 
 It also checks units where the data declares them: adding a price to a share count is refused (a plain number, such
@@ -298,6 +301,19 @@ def _walk(s, fields, seen, found, mode):
                 continue
             need_free(w(k), k, f"{label(s).split('(')[0]}()")
         out = FREE
+    elif name == "Edge":                                         # a relation's attribute: as filed, nothing adjusted
+        out = V(0, False, None)
+    elif name in ("Dst", "Src", "Prev", "Known"):                # a value carried onto edges or along a source's
+        out = w(kids[0])                                         # snapshots keeps what it is: dst(close()) is still an
+    elif name == "Over":                                         # adjusted level
+        v = w(s.e)
+        if s.how in ("count", "sources"):
+            out = FREE
+        elif s.to == "stock":                                    # one stock's edges added up: its own level, kept
+            out = v
+        else:                                                    # a source's edges are of different stocks: adding
+            need_free(v, s.e, "over()")                          # their adjusted levels compares them
+            out = V(0, False, v.unit) if v.e is not None else UNKNOWN
     else:
         for k in kids:
             w(k)

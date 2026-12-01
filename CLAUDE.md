@@ -30,6 +30,7 @@ PYTHONPATH=src pytest tests/ -v
   - `context.py` - `compute_context()` provides shared caching across signals
   - `distributed.py` - `SignalGraph` for DAG construction, `DistributedSignalEngine` for Dask
   - `risk.py` - Multi-factor risk model (`FactorRiskModel`, `FactorDefinition`)
+  - `relations.py`, `domains.py` - Relations: edges between entities (`edge`, `dst`, `src`, `prev`, `over`, `known`) and what an expression is about
 - `src/evaluation/` - Backtesting and evaluation module
   - `backtest.py` - `Backtest` class with `BacktestResult`
   - `metrics.py` - Performance metrics (`sharpe_ratio`, `max_drawdown`, `top_drawdowns`, etc.)
@@ -59,6 +60,7 @@ PYTHONPATH=src pytest tests/ -v
 - `SignalGraph` takes a node's inputs as every attribute that is a signal (`missing.children`); a `compute_context` is per thread (a `ContextVar`), so Dask's threaded workers never share one (since 0.14.0)
 - `regression_neut(y, x1, x2, ...)` with several regressors is one joint least-squares fit; with one regressor its cache key is unchanged (downstream tools hash expressions by their cache key, so keys must stay stable)
 - Group data can be accessed as `data['sector']` or `data['groups']['sector']`
+- Relations (`relations.py`, experimental, since 0.25.0): `data['relations'][name]` is a `Relation` (snapshots: a manager's 13F for a quarter) or `Events` (dated events: insider trades); `edge`, `dst`, `src`, `prev`, `over`, `known` move between stocks, sources and edges, and the relation is named once per expression (`relations.bind`, called by `qex()`). Edge values are one-column frames with a row per edge; a source's per-snapshot values are periods x sources frames; `known(m)` is dates x sources. `domains.py` checks what an expression is about when it is parsed (cross-sectional operators are refused on per-snapshot values: write `known(...)`); an expression with no relation operator is not checked there and must never change. Inner parts evaluate with no cross-sectional universe (`_no_universe`). `adjust.py` follows adjustment through `dst`/`src`/`prev`/`known`/`over`
 
 ## Available Operations
 

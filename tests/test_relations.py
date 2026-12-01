@@ -178,3 +178,24 @@ def test_events_before_the_data_are_left_out_and_the_first_window_is_missing():
     assert x.iloc[:4].isna().all()                                  # the first window is not whole
     assert x.loc[dates[7]] == 250                                   # day 3's buys; day 2's 100 is not piled onto the start
     assert x.loc[dates[10]] == 10
+
+
+def test_the_look_ahead_check_sees_through_a_relation():
+    """An adjusted level stays one on the edges: carried into an alpha or added across a manager's stocks, it is
+    refused as it would be without the relation."""
+    from qex.adjust import check, LookAhead
+    decl = {"close": dict(unit="usd_per_share", adjustment=1), "price": dict(unit="usd_per_share", adjustment=0),
+            "shares": dict(unit="shares", adjustment=0)}
+    fine = ["over('holds', edge('shares') / dst(field('shares')))",                     # as filed over as traded
+            "over('holds', edge('shares') * dst(field('price')))",                       # dollars, as traded
+            "over('holds', edge('shares') * dst(close() / delay(close(), 5)))",          # a ratio over time
+            "over('holds', edge('value') * dst(field('price')), to='manager')",
+            "over('holds', dst(field('price')) > 5, how='count')"]                       # a count is a plain number
+    for e in fine:
+        assert check(qex(e), decl, mode="warn") == [], e
+    with pytest.raises(LookAhead, match="adjusted level"):                              # the alpha is an adjusted level
+        check(qex("over('holds', edge('shares') * dst(close()))"), decl)
+    with pytest.raises(LookAhead, match="over\\(\\) compares"):                           # across a manager's stocks
+        check(qex("over('holds', edge('shares') * src(over(dst(close()), to='manager')))"), decl)
+    with pytest.raises(LookAhead, match="rank\\(\\) compares"):                           # across stocks, after over
+        check(qex("rank(over('holds', dst(close()), how='mean'))"), decl)

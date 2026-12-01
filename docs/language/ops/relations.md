@@ -180,6 +180,18 @@ not all known on one day: write it on known(...), which compares the sources cur
   `rank`, `zscore` and the other cross-sectional operators are refused on per-snapshot values and allowed on
   `known(...)`.
 
+## Adjusted prices
+
+The look-ahead check follows a value through a relation. `dst(close())` is an adjusted level on each edge, and an
+adjusted level folds in the stock's later splits and dividends, so it is refused wherever it would be without the
+relation: as an alpha's value, compared across stocks, or added up across a manager's stocks. Use a price as traded
+for dollars, or a ratio over time.
+
+```qex
+over('holds', edge('shares') * dst(field('price')))                      # dollars held, at the quarter's end
+over('holds', edge('shares') * dst(close() / delay(close(), 63)))        # shares weighted by the quarter's return
+```
+
 ## A worked example
 
 Two managers, one stock with 1,000 shares outstanding. A holds 100 shares at the end of March and files on 15
