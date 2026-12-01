@@ -103,6 +103,42 @@ class Relation:
     def __len__(self):
         return len(self.period)
 
+    @classmethod
+    def from_frames(cls, name, edges, snapshots, source="source", period="period", target="ticker", known="known",
+                    attrs=None, stocks=None, stale_days=200, source_name="source"):
+        """A relation from two tables, as a data layer writes them: edges (one row per edge: source, period, target
+        and the attribute columns) and snapshots (one row per source and period, with the session it is known). An
+        edge whose snapshot is not in `snapshots` is left out; with stocks, so is one to any other stock. The edges
+        that ended are added: a stock in a source's previous snapshot (the period before, known no later) and not in
+        this one, with every attribute 0."""
+        e, f = edges, snapshots
+        periods = pd.DatetimeIndex(sorted(pd.to_datetime(f[period].astype(str).unique())))
+        sources = pd.Index(sorted(f[source].astype(str).unique()))
+        tk = e[target].astype(str)
+        targets = pd.Index(sorted(set(tk.unique()) & set(map(str, stocks)))) if stocks is not None else pd.Index(sorted(tk.unique()))
+        K = np.full((len(periods), len(sources)), np.datetime64("NaT"), dtype="datetime64[D]")
+        K[periods.get_indexer(pd.to_datetime(f[period].astype(str))), sources.get_indexer(f[source].astype(str))] = \
+            pd.to_datetime(f[known]).to_numpy().astype("datetime64[D]")
+        q = periods.get_indexer(pd.to_datetime(e[period].astype(str)))
+        i = sources.get_indexer(e[source].astype(str))
+        s_ = targets.get_indexer(tk)
+        ok = (q >= 0) & (i >= 0) & (s_ >= 0)
+        ok[ok] = ~np.isnat(K[q[ok], i[ok]])
+        cols = list(attrs) if attrs is not None else [c for c in e.columns if c not in (source, period, target)]
+        h = pd.DataFrame({"q": q[ok], "i": i[ok], "s": s_[ok], **{c: e[c].to_numpy(float)[ok] for c in cols}})
+        h = h.groupby(["q", "i", "s"], as_index=False).sum()
+        has = ~np.isnat(K)
+        prev_ok = np.zeros_like(has)
+        prev_ok[1:] = has[1:] & has[:-1] & (K[:-1] <= K[1:])
+        was = h[["q", "i", "s"]].assign(q=h.q + 1)
+        was = was[was.q < len(periods)]
+        was = was[prev_ok[was.q.to_numpy(), was.i.to_numpy()]]
+        gone = was.merge(h[["q", "i", "s"]], on=["q", "i", "s"], how="left", indicator=True)
+        gone = gone[gone._merge == "left_only"].drop(columns="_merge").assign(**{c: 0.0 for c in cols})
+        h = pd.concat([h, gone], ignore_index=True)
+        return cls(name, sources, targets, periods, h.q.to_numpy(), h.i.to_numpy(), h.s.to_numpy(),
+                   {c: h[c].to_numpy() for c in cols}, K, stale_days=stale_days, source_name=source_name)
+
     def spans(self, dates: pd.DatetimeIndex):
         """Per snapshot (periods x sources): the first row of dates it is current on and the row after the last
         (start >= end: never current)."""
@@ -145,6 +181,21 @@ class Events:
 
     def __len__(self):
         return len(self.source)
+
+    @classmethod
+    def from_frame(cls, name, events, source="source", target="ticker", known="known", attrs=None, stocks=None,
+                   start=None, source_name="source"):
+        """A relation of events from one table: a row per event, with its source, its stock, the session it is known
+        and the attribute columns (numbers). With stocks, events on any other stock are left out."""
+        e = events
+        if stocks is not None:
+            e = e[e[target].astype(str).isin(set(map(str, stocks)))]
+        sources = pd.Index(sorted(e[source].unique()))
+        targets = pd.Index(sorted(e[target].astype(str).unique()))
+        cols = list(attrs) if attrs is not None else [c for c in e.columns if c not in (source, target, known)]
+        return cls(name, sources, targets, sources.get_indexer(e[source]), targets.get_indexer(e[target].astype(str)),
+                   pd.to_datetime(e[known]).to_numpy(), {c: e[c].to_numpy(float) for c in cols}, start=start,
+                   source_name=source_name)
 
     def rows(self, dates: pd.DatetimeIndex) -> np.ndarray:
         """Per event: the row of dates it is known on (len(dates): after the last)."""

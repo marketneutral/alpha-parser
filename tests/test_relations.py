@@ -199,3 +199,42 @@ def test_the_look_ahead_check_sees_through_a_relation():
         check(qex("over('holds', edge('shares') * src(over(dst(close()), to='manager')))"), decl)
     with pytest.raises(LookAhead, match="rank\\(\\) compares"):                           # across stocks, after over
         check(qex("rank(over('holds', dst(close()), how='mean'))"), decl)
+
+
+def test_a_relation_from_a_data_layer_s_tables():
+    """Two plain tables in, the same relation out: edges outside the snapshots or the stocks are left out, and the
+    positions that ended are added with 0."""
+    from qex.relations import Relation, Events
+    data, dates, known = make()
+    r0 = data["relations"]["holds"]
+    edges = pd.DataFrame([("A", "2020-03-31", "X", 100, 1000.0), ("A", "2020-03-31", "Y", 50, 1000.0),
+                          ("A", "2020-06-30", "X", 100, 1000.0), ("A", "2020-06-30", "Z", 10, 400.0),
+                          ("A", "2020-09-30", "X", 60, 600.0), ("A", "2020-09-30", "Z", 10, 400.0),
+                          ("B", "2020-03-31", "X", 200, 2000.0), ("B", "2020-09-30", "Y", 300, 6000.0),
+                          ("B", "2020-06-30", "X", 999, 1.0),                    # no such snapshot: left out
+                          ("A", "2020-03-31", "OTHER", 5, 5.0)],                # not one of the stocks: left out
+                         columns=["manager", "report_period", "ticker", "shares", "value"])
+    snaps = pd.DataFrame([(m, str(r0.periods[q].date()), pd.Timestamp(known[q, i]))
+                          for q in range(3) for i, m in enumerate("AB") if not np.isnat(known[q, i])],
+                         columns=["manager", "report_period", "known"])
+    r = Relation.from_frames("holds", edges, snaps, source="manager", period="report_period", stocks=["X", "Y", "Z"],
+                             source_name="manager")
+    assert len(r) == len(r0) and list(r.targets) == ["X", "Y", "Z"]              # with A's two closed positions
+    both = dict(data, relations={"holds": r})
+    for e in ("over('holds', edge('shares') / dst(field('shares')))", "over('holds', edge('value'), to='manager')",
+              "let n = edge('shares') in over('holds', abs(n - prev(n)), to='manager')"):
+        with compute_context():
+            a = qex(e).evaluate(data)
+        with compute_context():
+            b = qex(e).evaluate(both)
+        assert np.allclose(a.to_numpy(float), b.to_numpy(float), equal_nan=True), e
+    ev, _ = make_events()
+    t0 = ev["relations"]["trades"]
+    table = pd.DataFrame({"owner": t0.sources[t0.source], "ticker": t0.targets[t0.target], "known": pd.to_datetime(t0.known),
+                          "value": t0.attrs["value"], "buy": t0.attrs["buy"]})
+    t = Events.from_frame("trades", table, source="owner", start=t0.start, source_name="insider")
+    with compute_context():
+        a = qex("over('trades', edge('value') * edge('buy'), how='sources', window=5)").evaluate(ev)
+    with compute_context():
+        b = qex("over('trades', edge('value') * edge('buy'), how='sources', window=5)").evaluate(dict(ev, relations={"trades": t}))
+    assert a.equals(b)
