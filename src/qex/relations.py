@@ -47,6 +47,11 @@ quarters) or along days; cross-sectional operators across the sources of a day. 
 parts fit together when it is parsed. The cross-sectional universe is the stocks': every part of an expression inside
 a relation operator is computed with no universe.
 
+A relation of EVENTS (an insider's trades; the class Events) has no snapshots: each edge is one dated event.
+over(e, window=n) adds the events known in the last n sessions (that day included), and how='sources' counts the
+distinct sources among them (an insider who bought on three days counts once). dst(x) is the stock's value on the
+event's session; src, prev and known are for snapshots.
+
 A snapshot's edges include the ones that ended: a stock in the source's previous snapshot and not in this one is an
 edge here with its attributes 0, so a change (edge less prev) sees an exit. Count holdings with a condition
 (over('holds', edge('shares') > 0, how='count')), not with a bare 1.
@@ -61,7 +66,7 @@ from .signal import Signal
 from . import universe as _uni
 
 COL = "e"                                   # an edge value's one column
-HOWS = ("sum", "count", "mean")
+HOWS = ("sum", "count", "mean", "sources")
 
 
 class Relation:
@@ -118,6 +123,39 @@ class Relation:
     def period_rows(self, dates: pd.DatetimeIndex) -> np.ndarray:
         """Per period: the last row of dates on or before its end (-1: none)."""
         return np.searchsorted(dates.to_numpy(), self.periods.to_numpy(), side="right") - 1
+
+
+class Events:
+    """Dated events from sources to stocks (an insider's trades): each edge is one event, known from its own session.
+
+    sources, targets: the source ids and the stocks; per event: source, target (integer codes into those), known (the
+    session it counts from) and attrs {name: values}. start: the first day the data covers (a window is missing until
+    it is whole). There are no snapshots: over() takes a window of sessions."""
+
+    def __init__(self, name, sources, targets, source, target, known, attrs, start=None, source_name="source"):
+        self.name, self.source_name = name, source_name
+        self.sources, self.targets = pd.Index(sources), pd.Index(targets)
+        known = np.asarray(known, dtype="datetime64[D]")
+        order = np.lexsort((known, source, target))                 # by stock, source, day
+        self.source = np.asarray(source)[order].astype(np.int32)
+        self.target = np.asarray(target)[order].astype(np.int32)
+        self.known = known[order]
+        self.attrs = {k: np.asarray(v, dtype=np.float32)[order] for k, v in attrs.items()}
+        self.start = None if start is None else np.datetime64(pd.Timestamp(start), "D")
+
+    def __len__(self):
+        return len(self.source)
+
+    def rows(self, dates: pd.DatetimeIndex) -> np.ndarray:
+        """Per event: the row of dates it is known on (len(dates): after the last)."""
+        return np.searchsorted(dates.to_numpy().astype("datetime64[D]"), self.known, side="left")
+
+
+def _snapshots(r, what):
+    if isinstance(r, Events):
+        raise ValueError(f"{what} is for a relation of snapshots (a manager's 13F for a quarter); {r.name} is a "
+                         f"relation of events, which have no snapshots: add them up with over(e, window=n)")
+    return r
 
 
 def relation(data, name) -> Relation:
@@ -182,6 +220,17 @@ def _running(add: np.ndarray, rem: np.ndarray) -> np.ndarray:
     return out
 
 
+def _stock_frame(out, lead, dates, targets, data) -> pd.DataFrame:
+    """Per-stock sums as a panel on the data's stocks: a stock the relation never points at is 0, like any stock with
+    no edge that day; the first `lead` rows (before the relation says anything) are missing for every stock."""
+    from .data import panel
+    cols = panel(data, "close").columns
+    full = pd.DataFrame(out, index=dates, columns=targets).reindex(columns=cols, fill_value=0.0)
+    if lead:
+        full.iloc[:lead] = np.nan
+    return full
+
+
 class Edge(Signal):
     """edge(rel, attr): an attribute of each edge."""
 
@@ -213,6 +262,11 @@ class Dst(Signal):
     def _compute(self, data):
         r = relation(data, self.rel)
         X = _inner(self.x, data)
+        if isinstance(r, Events):                                   # the stock's value on the event's session
+            rows = r.rows(pd.DatetimeIndex(X.index)); cols = X.columns.get_indexer(r.targets)[r.target]
+            ok = (rows < len(X)) & (cols >= 0)
+            v = X.to_numpy(dtype=float)
+            return _edge_frame(np.where(ok, v[np.minimum(rows, len(X) - 1), np.maximum(cols, 0)], np.nan))
         rows = r.period_rows(pd.DatetimeIndex(X.index))
         cols = X.columns.get_indexer(r.targets)
         v = X.to_numpy(dtype=float)
@@ -235,7 +289,7 @@ class Src(Signal):
 
     def _compute(self, data):
         from .domains import domain, DAILY
-        r = relation(data, self.rel)
+        r = _snapshots(relation(data, self.rel), "src()")
         M = _inner(self.m, data)
         if not isinstance(M, pd.DataFrame):
             return _edge_frame(np.full(len(r), float(M)))
@@ -264,7 +318,7 @@ class Prev(Signal):
         return f"prev({label(self.e)})"
 
     def _compute(self, data):
-        r = relation(data, self.rel)
+        r = _snapshots(relation(data, self.rel), "prev()")
         v = _edge_values(_inner(self.e, data), r)
         out = np.where(r.prev_row >= 0, v[np.maximum(r.prev_row, 0)], np.where(r.prev_ok, 0.0, np.nan))
         return _edge_frame(out)
@@ -276,19 +330,30 @@ class Prev(Signal):
 class Over(Signal):
     """over(rel, e, to=, how=): the edges added up, per snapshot (to='source') or per stock and day (to='stock')."""
 
-    def __init__(self, rel: str, e: Signal, to: str = "stock", how: str = "sum"):
+    def __init__(self, rel: str, e: Signal, to: str = "stock", how: str = "sum", window: Optional[int] = None):
         if not isinstance(to, str):
             raise ValueError("over()'s to= is 'stock' or the relation's sources ('source', or its own word for them)")
         if how not in HOWS:
-            raise ValueError(f"over() takes how='sum', 'count' or 'mean', not {how!r}")
-        self.rel, self.e, self.to, self.how = rel, e, to, how
+            raise ValueError(f"over() takes how='sum', 'count', 'mean' or (for events) 'sources', not {how!r}")
+        if window is not None and (isinstance(window, bool) or not isinstance(window, int) or window < 1):
+            raise ValueError(f"over()'s window is a whole number of sessions, at least 1, not {window!r}")
+        self.rel, self.e, self.to, self.how, self.window = rel, e, to, how, window
 
     def _label(self, label):
         opts = ([f"to='{self.to}'"] if self.to != "stock" else []) + ([f"how='{self.how}'"] if self.how != "sum" else [])
+        opts += [f"window={self.window}"] if self.window is not None else []
         return f"over({', '.join([repr(self.rel), label(self.e)] + opts)})"
 
     def _compute(self, data):
         r = relation(data, self.rel)
+        if isinstance(r, Events):
+            return self._events(r, data)
+        if self.window is not None:
+            raise ValueError(f"over('{self.rel}', ..., window=): {self.rel} is a relation of snapshots, which count "
+                             f"while they are current; a window is for a relation of events")
+        if self.how == "sources":
+            raise ValueError(f"over('{self.rel}', ..., how='sources') is for a relation of events; count {self.rel}'s "
+                             f"edges with how='count'")
         if self.to not in ("stock", "source", r.source_name):
             raise ValueError(f"over('{self.rel}', ..., to={self.to!r}): {self.rel}'s edges add up to='stock' or "
                              f"to='{r.source_name}'")
@@ -319,12 +384,52 @@ class Over(Signal):
                                                                      # running sum's rounding
         out = tot if self.how == "sum" else cnt if self.how == "count" else tot / np.where(cnt > 0, cnt, np.nan)
         first = start[start < end].min() if (start < end).any() else T
-        out[:first] = np.nan                                         # before the relation's first snapshot is known
-        from .data import panel
-        return pd.DataFrame(out, index=dates, columns=r.targets).reindex(columns=panel(data, "close").columns)
+        return _stock_frame(out, first, dates, r.targets, data)     # missing before the first snapshot is known
+
+    def _events(self, r, data):
+        """The events known in the last `window` sessions, per stock and day."""
+        if self.to != "stock":
+            raise ValueError(f"over('{self.rel}', ...): a relation of events adds up to='stock'")
+        if self.window is None:
+            raise ValueError(f"over('{self.rel}', ...): {self.rel} is a relation of events, which need a window: "
+                             f"over('{self.rel}', e, window=21) adds the events known in the last 21 sessions")
+        v = _edge_values(_inner(self.e, data), r).astype(float)
+        dates = _dates(data)
+        T, N, w = len(dates), len(r.targets), self.window
+        row = r.rows(dates)
+        early = r.known < dates[0].to_datetime64().astype("datetime64[D]")   # before the data's first day: its sessions
+        ok = np.isfinite(v) & (row < T) & ~early                              # are not in the data, so it cannot be placed
+        nz = ok & (v != 0)
+
+        def daily(weights, keep, a, b):
+            add = np.bincount(a[keep].astype(np.int64) * N + r.target[keep], weights=weights[keep], minlength=(T + 1) * N)
+            rem = np.bincount(b[keep].astype(np.int64) * N + r.target[keep], weights=weights[keep], minlength=(T + 1) * N)
+            return _running(add.reshape(T + 1, N)[:T], rem.reshape(T + 1, N)[:T])
+        end = np.minimum(row + w, T)
+        if self.how == "sources":                                    # a source counts once while any of its events is
+            idx = np.flatnonzero(nz)                                 # in the window: merge each source's cover
+            t, s, d = r.target[idx], r.source[idx], row[idx]
+            new = np.ones(len(idx), bool)
+            new[1:] = (t[1:] != t[:-1]) | (s[1:] != s[:-1]) | (d[1:] - d[:-1] >= w)
+            first = np.flatnonzero(new)
+            last = np.append(first[1:] - 1, len(idx) - 1).astype(int) if len(first) else first
+            a, b, tt = d[first], np.minimum(d[last] + w, T), t[first]
+            add = np.bincount(a.astype(np.int64) * N + tt, minlength=(T + 1) * N).reshape(T + 1, N)[:T]
+            rem = np.bincount(b.astype(np.int64) * N + tt, minlength=(T + 1) * N).reshape(T + 1, N)[:T]
+            out = np.cumsum(add - rem, axis=0).astype(float)
+        else:
+            cnt = np.rint(daily(np.ones(len(v)), nz, row, end))
+            tot = daily(v, ok, row, end)
+            tot[cnt == 0] = 0.0
+            out = tot if self.how == "sum" else cnt if self.how == "count" else tot / np.where(cnt > 0, cnt, np.nan)
+        lead = min(w - 1, T) if early.any() else 0                   # and the first window is not whole
+        if r.start is not None:                                      # missing until the data covers a whole window
+            lead = max(lead, min(np.searchsorted(dates.to_numpy().astype("datetime64[D]"), r.start) + w - 1, T))
+        return _stock_frame(out, lead, dates, r.targets, data)
 
     def _cache_key(self):
-        return ("Over", self.rel, self.e._cache_key(), self.to, self.how)
+        key = ("Over", self.rel, self.e._cache_key(), self.to, self.how)
+        return key if self.window is None else key + (self.window,)
 
 
 class Known(Signal):
@@ -337,7 +442,7 @@ class Known(Signal):
         return f"known({label(self.m)})"
 
     def _compute(self, data):
-        r = relation(data, self.rel)
+        r = _snapshots(relation(data, self.rel), "known()")
         M = _inner(self.m, data).reindex(index=r.periods, columns=r.sources).to_numpy(dtype=float)
         dates = _dates(data)
         T, S = len(dates), len(r.sources)
@@ -405,12 +510,12 @@ def known(*args) -> Known:
     return _one(Known, args)
 
 
-def over(*args, to: str = "stock", how: str = "sum") -> Over:
+def over(*args, to: str = "stock", how: str = "sum", window: Optional[int] = None) -> Over:
     """over(e) or over('holds', e): a relation's edges added up, per stock and day (to='stock') or per snapshot
     (to='source' or the relation's word for its sources)."""
     from .operators import _ensure_signal
     rel, (e,) = _split(args, 1)
-    return Over(rel, _ensure_signal(e), to, how)
+    return Over(rel, _ensure_signal(e), to, how, window)
 
 
 def bind(signal: Signal) -> Signal:

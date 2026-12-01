@@ -127,3 +127,54 @@ def test_a_refusal_reads_as_the_expression_was_written():
     with pytest.raises(ValueError) as e:
         qex("let stake = edge('shares') / dst(field('shares')) in over('holds', stake) + edge('shares')")
     assert "over('holds', edge('shares') / dst(field('shares')))" in str(e.value) and "combines" in str(e.value)
+
+
+def make_events():
+    """One stock, three insiders. I1 buys on days 2, 3 and 10; I2 buys on day 3; I3 sells on day 4."""
+    from qex.relations import Events
+    dates = pd.bdate_range("2021-01-04", periods=40)
+    close = pd.DataFrame({"X": np.arange(10.0, 50.0), "Y": 5.0}, index=dates)
+    ev = [(0, 2, 100.0, 1), (0, 3, 50.0, 1), (0, 10, 10.0, 1), (1, 3, 200.0, 1), (2, 4, 999.0, 0)]
+    src_, day, value, buy = map(np.array, zip(*ev))
+    rel = Events("trades", ["I1", "I2", "I3"], ["X"], src_, np.zeros(len(ev), int), dates[day].to_numpy(),
+                 dict(value=value, buy=buy), start=dates[0], source_name="insider")
+    return dict(close=close, relations={"trades": rel}), dates
+
+
+def test_events_add_up_over_a_window():
+    data, dates = make_events()
+    with compute_context():
+        buyers = qex("over('trades', edge('buy'), how='sources', window=5)").evaluate(data)
+        bought = qex("over('trades', edge('value') * edge('buy'), window=5)").evaluate(data)
+        day = qex("over('trades', edge('value') * (1 - edge('buy')), window=1)").evaluate(data)
+        px = qex("over('trades', dst(close()) * edge('buy'), how='mean', window=3)").evaluate(data)
+    x = buyers["X"]
+    assert x.iloc[:4].isna().all()                                  # a window of 5 is whole from the fifth day
+    assert list(x.iloc[4:9]) == [2, 2, 2, 2, 0]                     # I1 (days 2, 3) and I2 (day 3): each once; gone by day 8
+    assert x.iloc[10] == 1 and x.iloc[14] == 1 and x.iloc[15] == 0  # I1 again on day 10, for 5 sessions
+    assert bought["X"].iloc[4] == 350 and bought["X"].iloc[7] == 250 and bought["X"].iloc[8] == 0
+    assert day["X"].iloc[4] == 999 and day["X"].iloc[5] == 0        # the sale, on its day only
+    assert px["X"].iloc[3] == pytest.approx((12 + 13 + 13) / 3)     # the close on each buy's day
+    assert (buyers["Y"].iloc[4:] == 0).all()                        # a stock with no events: 0, not missing
+
+
+def test_events_are_not_snapshots():
+    data, _ = make_events()
+    for bad, word in [("over('trades', edge('buy'))", "need a window"),
+                      ("over('trades', prev(edge('buy')), window=5)", "no snapshots"),
+                      ("over('trades', edge('buy'), to='insider', window=5)", "to='stock'")]:
+        with pytest.raises(ValueError, match=word):
+            qex(bad).evaluate(data)
+    snap, _, _ = make()
+    with pytest.raises(ValueError, match="relation of snapshots"):
+        qex("over('holds', edge('shares'), window=5)").evaluate(snap)
+
+
+def test_events_before_the_data_are_left_out_and_the_first_window_is_missing():
+    data, dates = make_events()
+    late = dict(close=data["close"].iloc[3:], relations=data["relations"])      # the data starts after I1's first buy
+    with compute_context():
+        x = qex("over('trades', edge('value') * edge('buy'), window=5)").evaluate(late)["X"]
+    assert x.iloc[:4].isna().all()                                  # the first window is not whole
+    assert x.loc[dates[7]] == 250                                   # day 3's buys; day 2's 100 is not piled onto the start
+    assert x.loc[dates[10]] == 10

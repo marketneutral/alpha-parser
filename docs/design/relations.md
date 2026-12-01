@@ -120,15 +120,30 @@ The fast-money differences are the design's, not errors: managers are ranked amo
 study ranks among a quarter's filers, including those not yet filed), stakes are over shares at the quarter's end
 (the study: on the formation day), and a manager whose new 13F is not in yet still counts with its last one.
 
+## Events (insider trades)
+
+A relation of events (`Events`) has no snapshots: each edge is one dated event. `over(e, window=n)` adds the events
+known in the last n sessions; `how='sources'` counts the distinct sources among them; `dst(x)` is the stock's value
+on the event's session. The panel's insiders.parquet is already this relation (2.3 million trades, 104,685 insiders).
+
+| expression | against | result |
+|---|---|---|
+| `over('trades', edge('buy') * (edge('ceo_cfo') + edge('officer') + edge('director')), how='sources', window=21)` | `insider_buyers_21d`, 2015 to 2021 | equal on 8.0 million stock-days |
+| the same with `sell`, window 126 | `insider_sellers_126d` | equal on 7.5 million |
+| `edge('buy') * edge('ceo_cfo')`, window 63 | `insider_ceo_cfo_buyers_63d` | equal on 7.8 million |
+| `edge('sell') * edge('tenpct')`, window 10 | `insider_10pct_sellers_10d` | equal on 8.0 million |
+| `edge('value') * edge('buy') * ...`, window 1 | `insider_buy_value` | equal on 8.1 million (to 32-bit rounding) |
+
+About a second each. The panel's 60 windowed insider fields are one pattern with three parameters.
+
 ## Limits of the prototype
 
 - Edge values are 32-bit; a sum over stocks is good to about 1e-15 of what has passed through it, so the ratio of two
   sums is unreliable where ownership is dust.
 - `over` has sum, count and mean; no max, no "largest ten" (`inst_top10_share` needs a rank within a stock's edges).
-- One relation shape (snapshots). Event relations (insider trades: `over(..., window=)`) and intervals (roles) are
-  designed, not built.
+- Two relation shapes: snapshots and events. Events add up to stocks only (not to an insider), and a role is an
+  attribute of the trade, as the Form 4 states it, not an interval of its own.
 - An edge's split-adjusted shares are not in the relation yet, so turnover is from stakes.
-- The documentation tests fail until the six operators have reference entries (4 tests); every other test passes.
 
 ## Rules for adoption
 

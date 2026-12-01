@@ -143,6 +143,18 @@ Each stock's statistical twin: one particular other stock, chosen from history. 
 - [`ts_match(value, key, lookback, metric='corr', within=None, matching='nearest', rebalance=21, min_overlap=None)`](ops/matching.md#ts_match): The `value` of each stock's twin: the stock whose `key` over the last `lookback` days was most alike, chosen every `rebalance` weekdays on a fixed calendar, from the past only; options by name
 - [`ts_match_score(key, lookback, metric='corr', within=None, matching='nearest', rebalance=21, min_overlap=None)`](ops/matching.md#ts_match_score): How alike each stock and its twin were when chosen: a correlation, or a distance for the distance metrics; reads the same selection as `ts_match`; options by name
 
+## Relations
+
+Expressions over the edges between entities: what each manager holds, what each insider traded. Experimental.
+[Relations in detail →](ops/relations.md)
+
+- [`edge(attribute)`](ops/relations.md#edge): An attribute of each edge of a relation (a holding's `'shares'`, its `'value'`)
+- [`dst(x)`](ops/relations.md#dst): A stock expression carried onto the edges that point at the stock: its value at the end of each snapshot's period, or on an event's session
+- [`src(m)`](ops/relations.md#src): A source expression (a manager's) carried onto its edges; a daily one is taken the day the snapshot became known
+- [`prev(e)`](ops/relations.md#prev): The same edge in the source's previous snapshot: 0 if the source had one without it, missing if it had none
+- [`over(e, to='stock', how='sum')`](ops/relations.md#over): A relation's edges added up: into each stock, each day, over each source's current snapshot, or per snapshot with `to='source'`; `window=` for events
+- [`known(m)`](ops/relations.md#known): A per-snapshot source value day by day: each source's current snapshot's value, where sources can be ranked
+
 ## Estimates
 
 Fitted values through one operator: today's fitted operators as built-in estimators, and new ones by name.

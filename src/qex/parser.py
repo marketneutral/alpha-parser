@@ -479,7 +479,7 @@ KEYWORDS = {
     "estimate": (),                                  # any option the named estimator takes: checked by estimate()
     "ts_match": ("metric", "within", "matching", "rebalance", "min_overlap"),
     "ts_match_score": ("metric", "within", "matching", "rebalance", "min_overlap", "stat"),
-    "over": ("to", "how"),
+    "over": ("to", "how", "window"),
 }
 POSITIONAL_ORDER = {
     "ts_match": ("value", "key", "lookback", "metric", "within", "matching", "rebalance", "min_overlap"),
