@@ -138,6 +138,9 @@ with a message:
 | `[1, 2]`, `x[0]`, `x.y`, `a if c else b` | not part of qex (for a choice, `where(c, a, b)`) |
 | `returns('5')`, `delay(x, 1.5)`, `ts_mean(x, 0)` | each operator's constant arguments are checked (below) |
 
+
+A number raised to an expression is allowed: `0.5 ** (x / 10)` is `exp((x / 10) * log(0.5))`.
+
 Every operator's constant arguments are checked when the expression is read, and a bad one is refused with a message
 naming the operator, the argument and what it must be:
 

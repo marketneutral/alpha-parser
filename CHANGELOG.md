@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.26.0
+
+**Relations: one model.** 0.25's two kinds of relation (snapshots and events), four kinds of value and six functions
+become one table shape, two kinds of value and five functions. It has fewer ideas and covers more: 13F holdings,
+insider trades, analyst estimates, ideas, customer links, peers, cross-holdings and industry segments are the same
+table.
+
+- **One table.** A relation is a table of edges: `source`, `target`, `asof`, `known`, `until`, `prev`, and numeric
+  attributes. An edge counts on date d when `known <= d < until`. `Relation.from_frames` (periodic filings: 13F),
+  `Relation.from_events` (dated events) and `Relation.from_table` / `from_csv` build it; `Events` is 0.25's name
+  and returns a `Relation`.
+- **Two kinds of value.** A node value is a number per node per date, on stocks or on a relation's sources. An
+  edge value is a number per edge. `over(e, to='manager')` is a table by date: the per-quarter kind of value is
+  gone, and so is `known(...)` (parsing it says what to write).
+- **Five functions, four new arguments.** `dst(x, at='now')` and `src(m, at='now')` read a node's number on the
+  date being evaluated. `prev(v, n)` steps back n filings, on an edge value or on a source's number.
+  `over(e, where=c)` says which edges take part. `how=` gains `min`, `max`, `median`, `std` and `targets`.
+  `src`, `prev`, `to='source'`, `window=` and `how='sources'` work on every relation.
+- **Checked when parsed**, before any data is read: a relation says what its ends and attributes are called
+  (`relations.declare`, or by being constructed), so a wrong `to=`, an unknown attribute or an unknown relation is
+  refused with a message. `domains.require_stock` refuses an alpha that is not a number per stock.
+- A number raised to an expression is allowed (`0.5 ** (age / 10)`, a weight that fades with an edge's age); an
+  expression raised to an expression is refused as before.
+
+**Three changes give different numbers without an error.** `how='mean'` is the mean of the edges that take part,
+and a zero is a number (0.25 left zeros out: write `where=`). A time-series operator on a manager's number counts
+sessions (to step by filings use `prev`). A manager's table has a row per date, not per quarter. And a stock with
+no edge has a missing mean, where 0.25 gave 0 to a stock that is never a target.
+
+On real data (35 million 13F edges, 2.3 million insider trades): ownership, holder counts, the insider recipes and
+each manager's book are equal to 0.25 to the last bit. The recipes that step an edge back with `prev` differ where
+0.25 linked a 13F to one that became known later (917 filings), which was a look-ahead and is gone.
+`docs/design/relations.md` has the comparison. The contract is `tests/test_relations_spec.py`: 70 worked examples
+and 77 common questions with the expression for each. **Nothing changes for an expression that uses none of these
+functions.**
+
 ## 0.25.0
 
 **Relations: expressions over the edges between entities.** Some facts are not about a stock: a 13F says what a

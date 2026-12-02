@@ -126,7 +126,7 @@ class QexParser:
             'days_since': days_since,
 
             # Relations (relations.py): edges between entities
-            'edge': edge, 'dst': dst, 'src': src, 'prev': prev, 'over': over, 'known': known,
+            'edge': edge, 'dst': dst, 'src': src, 'prev': prev, 'over': over,
 
             # Group ops
             'group': group,
@@ -348,6 +348,8 @@ class QexParser:
             if not isinstance(node.func, ast.Name):
                 raise ValueError("Only operators are called in qex, by name, as in rank(x)")
             func_name = node.func.id
+            if func_name == "known" and func_name not in self.functions:
+                known()                                   # 0.25's function: says what to write instead
             if func_name not in self.functions:
                 raise ValueError(f"Unknown function: {func_name}")
             if any(isinstance(a, ast.Starred) for a in node.args):
@@ -479,7 +481,9 @@ KEYWORDS = {
     "estimate": (),                                  # any option the named estimator takes: checked by estimate()
     "ts_match": ("metric", "within", "matching", "rebalance", "min_overlap"),
     "ts_match_score": ("metric", "within", "matching", "rebalance", "min_overlap", "stat"),
-    "over": ("to", "how", "window"),
+    "over": ("to", "how", "where", "window"),
+    "dst": ("at",),
+    "src": ("at",),
 }
 POSITIONAL_ORDER = {
     "ts_match": ("value", "key", "lookback", "metric", "within", "matching", "rebalance", "min_overlap"),

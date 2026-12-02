@@ -106,7 +106,13 @@ class Signal(ABC):
         from .operators import Constant, Power
         if isinstance(other, Constant):
             other = other.value
-        if isinstance(other, Signal):
+        if isinstance(other, Signal):                       # number ** expression (0.5 ** (age / 10)): exp(y * log(number))
+            import math
+            from .operators import Exp, Mul
+            if isinstance(self, Constant):
+                if isinstance(self.value, bool) or not isinstance(self.value, (int, float)) or self.value <= 0:
+                    raise TypeError("The base of ** with an expression as its exponent must be a number above 0")
+                return Exp(Mul(other, Constant(math.log(self.value))))
             raise TypeError("The exponent of ** must be a number, as in power(x, n)")
         return Power(self, other)
 
