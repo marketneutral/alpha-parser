@@ -1,0 +1,5569 @@
+{
+ "about": "Test cases of the spec 'qex relations: generalizing beyond 13F and insider trades'. Made from the spec's own text by build_examples.py, which checked every expected output against relations_ref.py. If this file and the spec disagree, stop and ask.",
+ "how_to_read": {
+  "node_examples": "rows are [date, numbers in the order of columns]; null is missing. If complete is true, the rows are every date on which any number changes and each row holds until the next; the first row is the first date of the data. If complete is false, only these dates are given and each row is that date alone. Compare within tolerance.",
+  "edge_examples": "one row per edge in id order: [id, source, target, then one number for each column]. Tolerance 1e-4.",
+  "equal": "the expressions of one entry give the same value on every date and node.",
+  "refused": "each must be refused when it is parsed. unchecked_refusals are refused by the spec (section 13) but the reference cannot confirm them.",
+  "now_valid": "each was refused in 0.25 and must now evaluate.",
+  "questions": "section 17: each must parse, evaluate, and be about the named set. Their outputs are not test cases.",
+  "relations": "the toy fixtures, each as the table of the spec's section 2, with its metadata.",
+  "holds_loader_input": "the lecture's two toy 13F tables. The 13F loader of the spec's section 2 must turn them into relations.holds.csv."
+ },
+ "panel": {
+  "dates": "the 262 business days of 2020, Monday to Friday, 2020-01-01 to 2020-12-31",
+  "stocks": [
+   "X",
+   "Y",
+   "Z",
+   "W"
+  ],
+  "fields": {
+   "close": {
+    "X": 10,
+    "Y": 20,
+    "Z": 50,
+    "W": 5
+   },
+   "shares": {
+    "X": 1000,
+    "Y": 500,
+    "Z": 200,
+    "W": 2000
+   },
+   "mcap": {
+    "X": 10000,
+    "Y": 10000,
+    "Z": 10000,
+    "W": 10000
+   },
+   "ret": {
+    "2020-01-01 to 2020-06-30": {
+     "X": 0.01,
+     "Y": 0.02,
+     "Z": -0.01,
+     "W": 0
+    },
+    "2020-07-01 to 2020-12-31": {
+     "X": -0.01,
+     "Y": 0.01,
+     "Z": 0.03,
+     "W": 0
+    }
+   },
+   "session": "the session number, the same on every stock: 0 on 2020-01-01, 261 on 2020-12-31"
+  }
+ },
+ "relations": {
+  "holds": {
+   "source_name": "manager",
+   "target_name": "stock",
+   "source_set": "manager",
+   "csv": "id,source,target,asof,known,until,prev,shares,value\n0,ALPHA,X,2020-03-31,2020-05-18,2020-08-17,,100,1000\n1,ALPHA,Y,2020-03-31,2020-05-18,2020-08-17,,50,1000\n2,BETA,X,2020-03-31,2020-05-04,2020-08-03,,50,500\n3,BETA,Z,2020-03-31,2020-05-04,2020-08-03,,20,1000\n4,INDEX,X,2020-03-31,2020-04-20,2020-07-20,,100,1000\n5,INDEX,Y,2020-03-31,2020-04-20,2020-07-20,,50,1000\n6,INDEX,Z,2020-03-31,2020-04-20,2020-07-20,,20,1000\n7,ALPHA,X,2020-06-30,2020-08-17,2020-11-16,0,0,0\n8,ALPHA,Y,2020-06-30,2020-08-17,2020-11-16,1,100,2000\n9,ALPHA,Z,2020-06-30,2020-08-17,2020-11-16,zero,40,2000\n10,BETA,X,2020-06-30,2020-08-03,2020-11-02,2,50,500\n11,BETA,Z,2020-06-30,2020-08-03,2020-11-02,3,20,1000\n12,INDEX,X,2020-06-30,2020-07-20,2020-10-19,4,100,1000\n13,INDEX,Y,2020-06-30,2020-07-20,2020-10-19,5,50,1000\n14,INDEX,Z,2020-06-30,2020-07-20,2020-10-19,6,20,1000\n15,ALPHA,Y,2020-09-30,2020-11-16,2021-04-19,8,100,2000\n16,ALPHA,Z,2020-09-30,2020-11-16,2021-04-19,9,10,500\n17,BETA,X,2020-09-30,2020-11-02,2021-04-19,10,60,600\n18,BETA,Z,2020-09-30,2020-11-02,2021-04-19,11,20,1000\n19,INDEX,X,2020-09-30,2020-10-19,2021-04-19,12,100,1000\n20,INDEX,Y,2020-09-30,2020-10-19,2021-04-19,13,50,1000\n21,INDEX,Z,2020-09-30,2020-10-19,2021-04-19,14,20,1000"
+  },
+  "trades": {
+   "source_name": "insider",
+   "target_name": "stock",
+   "source_set": "insider",
+   "csv": "id,source,target,asof,known,until,prev,buy,sell,value,ceo_cfo,director,officer,tenpct\n0,ANN,X,2020-02-03,2020-02-03,,,1,0,5000,1,0,1,0\n1,ANN,X,2020-02-05,2020-02-05,,,1,0,3000,1,0,1,0\n2,BOB,X,2020-02-10,2020-02-10,,,1,0,2000,0,1,0,0\n3,CAT,Y,2020-03-02,2020-03-02,,,0,1,8000,0,0,0,1\n4,ANN,X,2020-06-01,2020-06-01,,,0,1,4000,1,0,1,0\n5,CAT,Y,2020-06-01,2020-06-01,,,1,0,1000,0,0,0,1"
+  },
+  "customers": {
+   "source_name": "supplier",
+   "target_name": "customer",
+   "source_set": "stock",
+   "csv": "id,source,target,asof,known,until,prev,rev_share\n0,W,X,2019-03-31,2019-06-03,2020-06-01,,0.25\n1,X,Y,2019-12-31,2020-03-02,2021-03-25,,0.50\n2,X,Z,2019-12-31,2020-03-02,2021-03-25,,0.20\n3,W,X,2020-03-31,2020-06-01,2021-06-24,0,0.40\n4,W,GOV,2020-03-31,2020-06-01,2021-06-24,zero,0.30"
+  },
+  "owns": {
+   "source_name": "owner",
+   "target_name": "owned",
+   "source_set": "stock",
+   "csv": "id,source,target,asof,known,until,prev,stake\n0,W,X,2019-12-31,2020-02-03,,,0.30\n1,W,Y,2019-12-31,2020-02-03,,,0.10"
+  },
+  "estimates": {
+   "source_name": "analyst",
+   "target_name": "stock",
+   "source_set": "analyst",
+   "csv": "id,source,target,asof,known,until,prev,eps,rating\n0,A1,X,2020-01-15,2020-01-15,2020-03-10,,1.00,1\n1,A2,X,2020-02-03,2020-02-03,2020-05-18,,1.20,0\n2,A1,X,2020-03-10,2020-03-10,2020-04-20,0,1.10,1\n3,A1,Y,2020-03-10,2020-03-10,2020-06-23,,2.00,0\n4,A1,X,2020-04-20,2020-04-20,2020-08-03,2,0.90,-1\n5,A2,Y,2020-06-01,2020-06-01,2020-09-14,,2.20,1"
+  },
+  "ideas": {
+   "source_name": "contributor",
+   "target_name": "stock",
+   "source_set": "contributor",
+   "csv": "id,source,target,asof,known,until,prev,dir\n0,C1,X,2020-02-03,2020-02-03,2020-04-01,,1\n1,C1,Z,2020-03-02,2020-03-02,2020-08-03,,-1\n2,C2,Y,2020-03-02,2020-03-02,2020-07-01,,1\n3,C2,Z,2020-07-01,2020-07-01,,,1\n4,C1,Y,2020-08-03,2020-08-03,,,1"
+  },
+  "peers": {
+   "source_name": "focal",
+   "target_name": "peer",
+   "source_set": "stock",
+   "csv": "id,source,target,asof,known,until,prev,sim\n0,X,Y,2020-01-02,2020-01-02,,,0.8\n1,X,Z,2020-01-02,2020-01-02,,,0.2\n2,Y,X,2020-01-02,2020-01-02,,,0.8\n3,Z,X,2020-01-02,2020-01-02,,,0.2\n4,W,Z,2020-01-02,2020-01-02,,,0.5"
+  },
+  "errors": {
+   "source_name": "analyst",
+   "target_name": "stock",
+   "source_set": "analyst",
+   "csv": "id,source,target,asof,known,until,prev,abs_err\n0,A1,X,2020-04-15,2020-04-15,,,0.10\n1,A2,X,2020-04-15,2020-04-15,,,0.30\n2,A1,Y,2020-05-15,2020-05-15,,,0.20"
+  },
+  "segments": {
+   "source_name": "industry",
+   "target_name": "stock",
+   "source_set": "industry",
+   "csv": "id,source,target,asof,known,until,prev,share\n0,TECH,X,2020-01-02,2020-01-02,,,1\n1,TECH,Y,2020-01-02,2020-01-02,,,0.5\n2,RETAIL,Y,2020-01-02,2020-01-02,,,0.5\n3,RETAIL,Z,2020-01-02,2020-01-02,,,1"
+  }
+ },
+ "holds_loader_input": {
+  "holdings_csv": "manager,quarter,stock,shares,value\nALPHA,2020-03-31,X,100,1000\nALPHA,2020-03-31,Y,50,1000\nBETA,2020-03-31,X,50,500\nBETA,2020-03-31,Z,20,1000\nINDEX,2020-03-31,X,100,1000\nINDEX,2020-03-31,Y,50,1000\nINDEX,2020-03-31,Z,20,1000\nALPHA,2020-06-30,Y,100,2000\nALPHA,2020-06-30,Z,40,2000\nBETA,2020-06-30,X,50,500\nBETA,2020-06-30,Z,20,1000\nINDEX,2020-06-30,X,100,1000\nINDEX,2020-06-30,Y,50,1000\nINDEX,2020-06-30,Z,20,1000\nALPHA,2020-09-30,Y,100,2000\nALPHA,2020-09-30,Z,10,500\nBETA,2020-09-30,X,60,600\nBETA,2020-09-30,Z,20,1000\nINDEX,2020-09-30,X,100,1000\nINDEX,2020-09-30,Y,50,1000\nINDEX,2020-09-30,Z,20,1000",
+  "filings_csv": "manager,quarter,known\nINDEX,2020-03-31,2020-04-20\nBETA,2020-03-31,2020-05-04\nALPHA,2020-03-31,2020-05-18\nINDEX,2020-06-30,2020-07-20\nBETA,2020-06-30,2020-08-03\nALPHA,2020-06-30,2020-08-17\nINDEX,2020-09-30,2020-10-19\nBETA,2020-09-30,2020-11-02\nALPHA,2020-09-30,2020-11-16"
+ },
+ "node_examples": [
+  {
+   "id": "6.2#1",
+   "expression": "over('holds', edge('shares') / dst(field('shares')))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      0.1,
+      0.1,
+      0.1,
+      0
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      0.15,
+      0.1,
+      0.2,
+      0
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      0.25,
+      0.2,
+      0.2,
+      0
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0.15,
+      0.3,
+      0.4,
+      0
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      0.16,
+      0.3,
+      0.4,
+      0
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.16,
+      0.3,
+      0.25,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "6.3#1",
+   "expression": "over('holds', edge('shares') > 0, how='count')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      1,
+      1,
+      1,
+      0
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      2,
+      1,
+      2,
+      0
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      3,
+      2,
+      2,
+      0
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      2,
+      2,
+      3,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "6.4#1",
+   "expression": "over('holds', 1, how='count')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      1,
+      1,
+      1,
+      0
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      2,
+      1,
+      2,
+      0
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      3,
+      2,
+      2,
+      0
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      3,
+      2,
+      3,
+      0
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      2,
+      2,
+      3,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "6.5#1",
+   "expression": "let n = edge('shares') in over('holds', (n > 0) & (prev(n) == 0), how='count')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0,
+      0,
+      1,
+      0
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "6.5#2",
+   "expression": "let n = edge('shares') in over('holds', (n == 0) & (prev(n) > 0), how='count')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "6.6#1",
+   "expression": "over('holds', edge('shares') / dst(field('shares')) * src(rank(over(edge('value'), to='manager')) > 0.5))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      0.1,
+      0.1,
+      0.1,
+      0
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      0.2,
+      0.2,
+      0.1,
+      0
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0.1,
+      0.3,
+      0.3,
+      0
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.1,
+      0.3,
+      0.15,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.1#1",
+   "expression": "over(edge('holds', 'value'), to='manager')",
+   "about": "manager",
+   "columns": [
+    "ALPHA",
+    "BETA",
+    "INDEX"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      null,
+      null,
+      3000
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      null,
+      1500,
+      3000
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      2000,
+      1500,
+      3000
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      4000,
+      1500,
+      3000
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      4000,
+      1600,
+      3000
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      2500,
+      1600,
+      3000
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.2#1",
+   "expression": "let val = edge('holds', 'value'), w = val / src(over(val, to='manager')) in over(w ** 2, to='manager')",
+   "about": "manager",
+   "columns": [
+    "ALPHA",
+    "BETA",
+    "INDEX"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      null,
+      null,
+      0.3333
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      null,
+      0.5556,
+      0.3333
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      0.5,
+      0.5556,
+      0.3333
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      0.5,
+      0.5312,
+      0.3333
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.68,
+      0.5312,
+      0.3333
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.3#1",
+   "expression": "rank(over(edge('holds', 'value'), to='manager'))",
+   "about": "manager",
+   "columns": [
+    "ALPHA",
+    "BETA",
+    "INDEX"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      null,
+      null,
+      1
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      null,
+      0.5,
+      1
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      0.6667,
+      0.3333,
+      1
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      1,
+      0.3333,
+      0.6667
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.6667,
+      0.3333,
+      1
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.4#1",
+   "expression": "prev('holds', over(edge('value'), to='manager'))",
+   "about": "manager",
+   "columns": [
+    "ALPHA",
+    "BETA",
+    "INDEX"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-07-20",
+     [
+      null,
+      null,
+      3000
+     ]
+    ],
+    [
+     "2020-08-03",
+     [
+      null,
+      1500,
+      3000
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      2000,
+      1500,
+      3000
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      4000,
+      1500,
+      3000
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.4#2",
+   "expression": "prev('holds', over(edge('value'), to='manager'), 2)",
+   "about": "manager",
+   "columns": [
+    "ALPHA",
+    "BETA",
+    "INDEX"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-10-19",
+     [
+      null,
+      null,
+      3000
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      null,
+      1500,
+      3000
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      2000,
+      1500,
+      3000
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.4#3",
+   "expression": "over('holds', prev(edge('value'), 2), to='manager')",
+   "about": "manager",
+   "columns": [
+    "ALPHA",
+    "BETA",
+    "INDEX"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-10-19",
+     [
+      0,
+      null,
+      3000
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      0,
+      1500,
+      3000
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      1000,
+      1500,
+      3000
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.5#1",
+   "expression": "let stake = edge('holds', 'shares') / dst(field('shares')),\n    book = over(edge('value'), to='manager'),\n    traded = over(abs(stake - prev(stake)) * dst(field('mcap')), to='manager')\nin traded / ((book + prev(book)) / 2)",
+   "about": "manager",
+   "columns": [
+    "ALPHA",
+    "BETA",
+    "INDEX"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-07-20",
+     [
+      null,
+      null,
+      0
+     ]
+    ],
+    [
+     "2020-08-03",
+     [
+      null,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      1.3333,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      1.3333,
+      0.0645,
+      0
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.4615,
+      0.0645,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.5#2",
+   "expression": "let stake = edge('holds', 'shares') / dst(field('shares')),\n    book = over(edge('value'), to='manager'),\n    traded = over(abs(stake - prev(stake)) * dst(field('mcap')), to='manager'),\n    turn = traded / ((book + prev(book)) / 2)\nin (turn + prev(turn)) / 2",
+   "about": "manager",
+   "columns": [
+    "ALPHA",
+    "BETA",
+    "INDEX"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-10-19",
+     [
+      null,
+      null,
+      0
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      null,
+      0.0323,
+      0
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.8974,
+      0.0323,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.6#1",
+   "expression": "delay(over(edge('holds', 'value'), to='manager'), 1)",
+   "about": "manager",
+   "columns": [
+    "ALPHA",
+    "BETA",
+    "INDEX"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-21",
+     [
+      null,
+      null,
+      3000
+     ]
+    ],
+    [
+     "2020-05-05",
+     [
+      null,
+      1500,
+      3000
+     ]
+    ],
+    [
+     "2020-05-19",
+     [
+      2000,
+      1500,
+      3000
+     ]
+    ],
+    [
+     "2020-08-18",
+     [
+      4000,
+      1500,
+      3000
+     ]
+    ],
+    [
+     "2020-11-03",
+     [
+      4000,
+      1600,
+      3000
+     ]
+    ],
+    [
+     "2020-11-17",
+     [
+      2500,
+      1600,
+      3000
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.6#2",
+   "expression": "prev('holds', rank(over(edge('value'), to='manager')))",
+   "about": "manager",
+   "columns": [
+    "ALPHA",
+    "BETA",
+    "INDEX"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-07-20",
+     [
+      null,
+      null,
+      1
+     ]
+    ],
+    [
+     "2020-08-03",
+     [
+      null,
+      0.3333,
+      1
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0.6667,
+      0.3333,
+      1
+     ]
+    ],
+    [
+     "2020-10-19",
+     [
+      0.6667,
+      0.3333,
+      0.6667
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      1,
+      0.3333,
+      0.6667
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.7#1",
+   "expression": "let val = edge('holds', 'value'), w = val / src(over(val, to='manager')) in over(w * dst(field('ret')), to='manager')",
+   "about": "manager",
+   "columns": [
+    "ALPHA",
+    "BETA",
+    "INDEX"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      null,
+      null,
+      0.006667
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      null,
+      -0.003333,
+      0.006667
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      0.015,
+      -0.003333,
+      0.006667
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0.005,
+      -0.003333,
+      0.006667
+     ]
+    ],
+    [
+     "2020-10-19",
+     [
+      0.005,
+      -0.003333,
+      0.01
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      0.005,
+      0.015,
+      0.01
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.014,
+      0.015,
+      0.01
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 1e-06
+  },
+  {
+   "id": "7.7#2",
+   "expression": "let val = edge('holds', 'value'), w = val / src(over(val, to='manager')) in over(w * dst(field('ret'), at='now'), to='manager')",
+   "about": "manager",
+   "columns": [
+    "ALPHA",
+    "BETA",
+    "INDEX"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      null,
+      null,
+      0.006667
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      null,
+      -0.003333,
+      0.006667
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      0.015,
+      -0.003333,
+      0.006667
+     ]
+    ],
+    [
+     "2020-07-01",
+     [
+      0,
+      0.016667,
+      0.01
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0.02,
+      0.016667,
+      0.01
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      0.02,
+      0.015,
+      0.01
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.014,
+      0.015,
+      0.01
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 1e-06
+  },
+  {
+   "id": "7.8#1",
+   "expression": "over('holds', edge('shares') / dst(field('shares')) * src(rank(over(edge('value'), to='manager')) > 0.9))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      0.1,
+      0.1,
+      0.1,
+      0
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0.1,
+      0.3,
+      0.3,
+      0
+     ]
+    ],
+    [
+     "2020-10-19",
+     [
+      0,
+      0.2,
+      0.2,
+      0
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.8#2",
+   "expression": "over('holds', edge('shares') / dst(field('shares')) * src(rank(over(edge('value'), to='manager')) > 0.9, at='now'))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      0.1,
+      0.1,
+      0.1,
+      0
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0,
+      0.2,
+      0.2,
+      0
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.1,
+      0.1,
+      0.1,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.10#1",
+   "expression": "over('holds', edge('shares') / dst(field('shares')), window=10)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      0.1,
+      0.1,
+      0.1,
+      0
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      0.05,
+      0,
+      0.1,
+      0
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      0.1,
+      0.1,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-07-20",
+     [
+      0.1,
+      0.1,
+      0.1,
+      0
+     ]
+    ],
+    [
+     "2020-08-03",
+     [
+      0.05,
+      0,
+      0.1,
+      0
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0,
+      0.2,
+      0.2,
+      0
+     ]
+    ],
+    [
+     "2020-08-31",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-10-19",
+     [
+      0.1,
+      0.1,
+      0.1,
+      0
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      0.06,
+      0,
+      0.1,
+      0
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0,
+      0.2,
+      0.05,
+      0
+     ]
+    ],
+    [
+     "2020-11-30",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.11#1",
+   "expression": "let val = edge('holds', 'value'),\n    w = val / src(over(val, to='manager')),\n    s = edge('shares') / dst(field('shares')),\n    r = field('ret'),\n    book_ret = over(w * dst(r, at='now'), to='manager')\nin over(s * src(book_ret, at='now')) - over(s * w * dst(r, at='now'))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      0.000333,
+      0,
+      0.001,
+      0
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      0,
+      0,
+      0.001333,
+      0
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      0.001,
+      0.0005,
+      0.001333,
+      0
+     ]
+    ],
+    [
+     "2020-07-01",
+     [
+      0.002833,
+      0.000167,
+      -0.000333,
+      0
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0.002333,
+      0.003667,
+      0.000667,
+      0
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      0.002458,
+      0.003667,
+      0.000625,
+      0
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.002458,
+      0.001867,
+      2.5e-05,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 1e-06
+  },
+  {
+   "id": "7.12#1",
+   "expression": "over('holds', edge('shares'), how='mean', where=edge('shares') > 0)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      100,
+      50,
+      20,
+      null
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      75,
+      50,
+      20,
+      null
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      83.3333,
+      50,
+      20,
+      null
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      75,
+      75,
+      26.6667,
+      null
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      80,
+      75,
+      26.6667,
+      null
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      80,
+      75,
+      16.6667,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.12#2",
+   "expression": "over('holds', edge('shares'), how='mean')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      100,
+      50,
+      20,
+      null
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      75,
+      50,
+      20,
+      null
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      83.3333,
+      50,
+      20,
+      null
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      50,
+      75,
+      26.6667,
+      null
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      53.3333,
+      75,
+      26.6667,
+      null
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      80,
+      75,
+      16.6667,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.13#1",
+   "expression": "over('holds', edge('shares') / dst(field('shares')), how='max')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      0.1,
+      0.1,
+      0.1,
+      null
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0.1,
+      0.2,
+      0.2,
+      null
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.1,
+      0.2,
+      0.1,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.13#2",
+   "expression": "over('holds', edge('value'), how='median', where=edge('shares') > 0)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      1000,
+      1000,
+      1000,
+      null
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      750,
+      1000,
+      1000,
+      null
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      1000,
+      1000,
+      1000,
+      null
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      750,
+      1500,
+      1000,
+      null
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      800,
+      1500,
+      1000,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.14#1",
+   "expression": "let s = edge('shares') / dst(field('shares')) in over('holds', s / dst(over(s), at='now'), how='max')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      1,
+      1,
+      1,
+      null
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      0.6667,
+      1,
+      0.5,
+      null
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      0.4,
+      0.5,
+      0.5,
+      null
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0.6667,
+      0.6667,
+      0.5,
+      null
+     ]
+    ],
+    [
+     "2020-11-02",
+     [
+      0.625,
+      0.6667,
+      0.5,
+      null
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.625,
+      0.6667,
+      0.4,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.14#2",
+   "expression": "let s = edge('shares') / dst(field('shares')) in over('holds', s / dst(over(s)), how='max')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-07-20",
+     [
+      0.4,
+      0.5,
+      0.5,
+      null
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0.4,
+      1,
+      1,
+      null
+     ]
+    ],
+    [
+     "2020-10-19",
+     [
+      0.6667,
+      1,
+      1,
+      null
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.6667,
+      0.6667,
+      0.25,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "7.15#1",
+   "expression": "let s = edge('shares') / dst(field('shares')) in over('holds', s, where=s >= 0.08)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      0.1,
+      0.1,
+      0.1,
+      0
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      0.1,
+      0.1,
+      0.2,
+      0
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      0.2,
+      0.2,
+      0.2,
+      0
+     ]
+    ],
+    [
+     "2020-08-17",
+     [
+      0.1,
+      0.3,
+      0.4,
+      0
+     ]
+    ],
+    [
+     "2020-11-16",
+     [
+      0.1,
+      0.3,
+      0.2,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.1#1",
+   "expression": "over('trades', edge('buy'), how='sources', window=21)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-10",
+     [
+      2,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-05",
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-10",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      0,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-06-30",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.2#1",
+   "expression": "over('trades', edge('value') * (edge('buy') - edge('sell')), window=63) / field('mcap')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      0.5,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-05",
+     [
+      0.8,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-10",
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      1,
+      -0.8,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-04-30",
+     [
+      0.5,
+      -0.8,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      0.2,
+      -0.8,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-05-07",
+     [
+      0,
+      -0.8,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-05-28",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      -0.4,
+      0.1,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-08-27",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.3#1",
+   "expression": "over('trades', edge('value') * (edge('buy') - edge('sell')), window=1)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      5000,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-04",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-05",
+     [
+      3000,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-06",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-10",
+     [
+      2000,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-11",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      0,
+      -8000,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-03",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      -4000,
+      1000,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-06-02",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.4#1",
+   "expression": "over('trades', edge('buy'), to='insider', window=126)",
+   "about": "insider",
+   "columns": [
+    "ANN",
+    "BOB",
+    "CAT"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      1,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-05",
+     [
+      2,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-10",
+     [
+      2,
+      1,
+      null
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      2,
+      1,
+      0
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      2,
+      1,
+      1
+     ]
+    ],
+    [
+     "2020-07-28",
+     [
+      1,
+      1,
+      1
+     ]
+    ],
+    [
+     "2020-07-30",
+     [
+      0,
+      1,
+      1
+     ]
+    ],
+    [
+     "2020-08-04",
+     [
+      0,
+      null,
+      1
+     ]
+    ],
+    [
+     "2020-11-24",
+     [
+      null,
+      null,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.5#1",
+   "expression": "over('trades', edge('buy') * src(over(edge('buy'), to='insider', window=126) >= 2), window=21)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-05",
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-05",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.5#2",
+   "expression": "over('trades', edge('buy') * src(over(edge('buy'), to='insider', window=126) >= 2, at='now'), window=21)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-05",
+     [
+      2,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-03",
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-05",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.6#2",
+   "expression": "over('trades', edge('value') * edge('buy'))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      5000,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-05",
+     [
+      8000,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-10",
+     [
+      10000,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      10000,
+      1000,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.7#1",
+   "expression": "over('trades', edge('value'), how='mean', where=edge('buy'), window=63)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      5000,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-05",
+     [
+      4000,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-10",
+     [
+      3333.3333,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-30",
+     [
+      2500,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      2000,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-05-07",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      null,
+      1000,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-08-27",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.7#2",
+   "expression": "over('trades', edge('value'), how='max', where=edge('buy'), window=63)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      5000,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-30",
+     [
+      3000,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      2000,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-05-07",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      null,
+      1000,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-08-27",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.7#3",
+   "expression": "over('trades', edge('value') * edge('buy'), how='mean', window=63)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      5000,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-05",
+     [
+      4000,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-10",
+     [
+      3333.3333,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      3333.3333,
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-30",
+     [
+      2500,
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      2000,
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-05-07",
+     [
+      null,
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-05-28",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      0,
+      1000,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-08-27",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.8#1",
+   "expression": "over('trades', 1, to='insider', how='targets', window=126)",
+   "about": "insider",
+   "columns": [
+    "ANN",
+    "BOB",
+    "CAT"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      1,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-10",
+     [
+      1,
+      1,
+      null
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      1,
+      1,
+      1
+     ]
+    ],
+    [
+     "2020-08-04",
+     [
+      1,
+      null,
+      1
+     ]
+    ],
+    [
+     "2020-11-24",
+     [
+      null,
+      null,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.9#1",
+   "expression": "let age = dst(field('session'), at='now') - dst(field('session'))\nin over('trades', 1, to='insider', how='count', where=(age >= 5) & (age < 21))",
+   "about": "insider",
+   "columns": [
+    "ANN",
+    "BOB",
+    "CAT"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-10",
+     [
+      1,
+      0,
+      null
+     ]
+    ],
+    [
+     "2020-02-12",
+     [
+      2,
+      0,
+      null
+     ]
+    ],
+    [
+     "2020-02-17",
+     [
+      2,
+      1,
+      null
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      2,
+      1,
+      0
+     ]
+    ],
+    [
+     "2020-03-03",
+     [
+      1,
+      1,
+      0
+     ]
+    ],
+    [
+     "2020-03-05",
+     [
+      0,
+      1,
+      0
+     ]
+    ],
+    [
+     "2020-03-09",
+     [
+      0,
+      1,
+      1
+     ]
+    ],
+    [
+     "2020-03-10",
+     [
+      0,
+      0,
+      1
+     ]
+    ],
+    [
+     "2020-03-31",
+     [
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-06-08",
+     [
+      1,
+      0,
+      1
+     ]
+    ],
+    [
+     "2020-06-30",
+     [
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.10#1",
+   "expression": "prev('trades', over(edge('buy'), to='insider', window=126))",
+   "about": "insider",
+   "columns": [
+    "ANN",
+    "BOB",
+    "CAT"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-05",
+     [
+      1,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      2,
+      null,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.11#1",
+   "expression": "over('trades', edge('value'), where=edge('buy') * edge('ceo_cfo'), window=126)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      5000,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-05",
+     [
+      8000,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-07-28",
+     [
+      3000,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-07-30",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "8.11#2",
+   "expression": "over('trades', edge('value') * (edge('buy') - edge('sell')), where=edge('tenpct') == 0, window=63) / field('mcap')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      0.5,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-05",
+     [
+      0.8,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-10",
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-04-30",
+     [
+      0.5,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-05-04",
+     [
+      0.2,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-05-07",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      -0.4,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-08-27",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "9.1#1",
+   "expression": "over('customers', edge('rev_share') * dst(field('ret'), at='now'), to='supplier')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      0.0025
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      0.008,
+      null,
+      null,
+      0.0025
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      0.008,
+      null,
+      null,
+      0.004
+     ]
+    ],
+    [
+     "2020-07-01",
+     [
+      0.011,
+      null,
+      null,
+      -0.004
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "9.2#1",
+   "expression": "over('customers', edge('rev_share') ** 2, to='supplier')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      0.0625
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      0.29,
+      null,
+      null,
+      0.0625
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      0.29,
+      null,
+      null,
+      0.25
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "9.3#1",
+   "expression": "over('customers', edge('rev_share'))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      0.25,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      0.25,
+      0.5,
+      0.2,
+      0
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      0.4,
+      0.5,
+      0.2,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "9.5#1",
+   "expression": "let s = edge('customers', 'rev_share') in over(s - prev(s), to='supplier')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      null,
+      null,
+      null,
+      0.45
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "9.6#1",
+   "expression": "over('customers', edge('rev_share') * src(field('mcap')))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      0,
+      5000,
+      2000,
+      0
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      4000,
+      5000,
+      2000,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "9.6#2",
+   "expression": "over('customers', edge('rev_share') * src(field('mcap'), at='now'))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      2500,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      2500,
+      5000,
+      2000,
+      0
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      4000,
+      5000,
+      2000,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "9.7#1",
+   "expression": "prev('customers', over(edge('rev_share') ** 2, to='supplier'))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      null,
+      null,
+      null,
+      0.0625
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "9.9#1",
+   "expression": "over('owns', edge('stake') * dst(field('mcap'), at='now'), to='owner')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      null,
+      null,
+      null,
+      4000
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "9.9#2",
+   "expression": "field('mcap') / over('owns', edge('stake') * dst(field('mcap'), at='now'), to='owner') - 1",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      null,
+      null,
+      null,
+      1.5
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "10.1#1",
+   "expression": "over('estimates', 1)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-01-15",
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      2,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-10",
+     [
+      2,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      1,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      1,
+      2,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-06-23",
+     [
+      1,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-08-03",
+     [
+      0,
+      1,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-09-14",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "10.2#1",
+   "expression": "over('estimates', edge('eps'), how='mean')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-01-15",
+     [
+      1,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      1.1,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-03-10",
+     [
+      1.15,
+      2,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      1.05,
+      2,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      0.9,
+      2,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      0.9,
+      2.1,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-23",
+     [
+      0.9,
+      2.2,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-08-03",
+     [
+      null,
+      2.2,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-09-14",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "10.2#2",
+   "expression": "over('estimates', edge('rating'), how='mean')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-01-15",
+     [
+      1,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      0.5,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-03-10",
+     [
+      0.5,
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      -0.5,
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      -1,
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      -1,
+      0.5,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-23",
+     [
+      -1,
+      1,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-08-03",
+     [
+      null,
+      1,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-09-14",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "10.3#1",
+   "expression": "over('estimates', edge('eps'), how='std')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      0.1414,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-03-10",
+     [
+      0.0707,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      0.2121,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      null,
+      0.1414,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-23",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "10.3#2",
+   "expression": "over('estimates', edge('eps'), how='max') - over('estimates', edge('eps'), how='min')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-01-15",
+     [
+      0,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      0.2,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-03-10",
+     [
+      0.1,
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      0.3,
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      0,
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      0,
+      0.2,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-06-23",
+     [
+      0,
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-08-03",
+     [
+      null,
+      0,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-09-14",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "10.4#2",
+   "expression": "let e = edge('estimates', 'eps') in over(e > prev(e)) - over(e < prev(e))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-01-15",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-10",
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      -1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-08-03",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "10.4#3",
+   "expression": "let e = edge('estimates', 'eps') in over(e > prev(e), window=21) - over(e < prev(e), window=21)",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-01-15",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-10",
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-04-08",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-04-20",
+     [
+      -1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-05-19",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "10.5#1",
+   "expression": "over('estimates', 1, to='analyst')",
+   "about": "analyst",
+   "columns": [
+    "A1",
+    "A2"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-01-15",
+     [
+      1,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      1,
+      1
+     ]
+    ],
+    [
+     "2020-03-10",
+     [
+      2,
+      1
+     ]
+    ],
+    [
+     "2020-05-18",
+     [
+      2,
+      null
+     ]
+    ],
+    [
+     "2020-06-01",
+     [
+      2,
+      1
+     ]
+    ],
+    [
+     "2020-06-23",
+     [
+      1,
+      1
+     ]
+    ],
+    [
+     "2020-08-03",
+     [
+      null,
+      1
+     ]
+    ],
+    [
+     "2020-09-14",
+     [
+      null,
+      null
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "11.1#1",
+   "expression": "over('ideas', edge('dir'))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      1,
+      1,
+      -1,
+      0
+     ]
+    ],
+    [
+     "2020-04-01",
+     [
+      0,
+      1,
+      -1,
+      0
+     ]
+    ],
+    [
+     "2020-07-01",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-08-03",
+     [
+      0,
+      1,
+      1,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "11.1#2",
+   "expression": "over('ideas', 1, how='sources')",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null,
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      1,
+      1,
+      1,
+      0
+     ]
+    ],
+    [
+     "2020-04-01",
+     [
+      0,
+      1,
+      1,
+      0
+     ]
+    ],
+    [
+     "2020-07-01",
+     [
+      0,
+      0,
+      2,
+      0
+     ]
+    ],
+    [
+     "2020-08-03",
+     [
+      0,
+      1,
+      1,
+      0
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "11.2#1",
+   "expression": "over('ideas', edge('dir') * dst(field('ret'), at='now'), to='contributor')",
+   "about": "contributor",
+   "columns": [
+    "C1",
+    "C2"
+   ],
+   "rows": [
+    [
+     "2020-01-01",
+     [
+      null,
+      null
+     ]
+    ],
+    [
+     "2020-02-03",
+     [
+      0.01,
+      null
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      0.02,
+      0.02
+     ]
+    ],
+    [
+     "2020-04-01",
+     [
+      0.01,
+      0.02
+     ]
+    ],
+    [
+     "2020-07-01",
+     [
+      -0.03,
+      0.03
+     ]
+    ],
+    [
+     "2020-08-03",
+     [
+      0.01,
+      0.03
+     ]
+    ]
+   ],
+   "complete": true,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "11.3#1",
+   "expression": "let pnl = over('ideas', edge('dir') * dst(field('ret'), at='now'), to='contributor'),\n    skill = ts_mean(pnl, 21)\nin over('ideas', edge('dir') * src(skill, at='now'))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-06-30",
+     [
+      0,
+      0.02,
+      -0.01,
+      0
+     ]
+    ],
+    [
+     "2020-07-31",
+     [
+      0,
+      0,
+      0.06,
+      0
+     ]
+    ],
+    [
+     "2020-09-30",
+     [
+      0,
+      0.01,
+      0.03,
+      0
+     ]
+    ]
+   ],
+   "complete": false,
+   "tolerance": 0.0001
+  },
+  {
+   "id": "11.4#1",
+   "expression": "let age = dst(field('session'), at='now') - dst(field('session'))\nin over('ideas', edge('dir') * 0.5 ** (age / 10))",
+   "about": "stock",
+   "columns": [
+    "X",
+    "Y",
+    "Z",
+    "W"
+   ],
+   "rows": [
+    [
+     "2020-02-03",
+     [
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-02-17",
+     [
+      0.5,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     "2020-03-02",
+     [
+      0.25,
+      1,
+      -1,
+      0
+     ]
+    ],
+    [
+     "2020-03-16",
+     [
+      0.125,
+      0.5,
+      -0.5,
+      0
+     ]
+    ],
+    [
+     "2020-04-01",
+     [
+      0,
+      0.2176,
+      -0.2176,
+      0
+     ]
+    ]
+   ],
+   "complete": false,
+   "tolerance": 0.0001
+  }
+ ],
+ "edge_examples": [
+  {
+   "id": "6.1#1",
+   "relation": "holds",
+   "columns": {
+    "shares": "edge('holds', 'shares')",
+    "dst_shares": "dst('holds', field('shares'))",
+    "stake": "edge('holds', 'shares') / dst(field('shares'))",
+    "prev_shares": "prev('holds', edge('shares'))",
+    "src_book": "src('holds', over(edge('value'), to='manager'))",
+    "weight": "let val = edge('holds', 'value') in val / src(over(val, to='manager'))",
+    "src_rank": "src('holds', rank(over(edge('value'), to='manager')))"
+   },
+   "rows": [
+    [
+     0,
+     "ALPHA",
+     "X",
+     100,
+     1000,
+     0.1,
+     null,
+     2000,
+     0.5,
+     0.6667
+    ],
+    [
+     1,
+     "ALPHA",
+     "Y",
+     50,
+     500,
+     0.1,
+     null,
+     2000,
+     0.5,
+     0.6667
+    ],
+    [
+     2,
+     "BETA",
+     "X",
+     50,
+     1000,
+     0.05,
+     null,
+     1500,
+     0.3333,
+     0.5
+    ],
+    [
+     3,
+     "BETA",
+     "Z",
+     20,
+     200,
+     0.1,
+     null,
+     1500,
+     0.6667,
+     0.5
+    ],
+    [
+     4,
+     "INDEX",
+     "X",
+     100,
+     1000,
+     0.1,
+     null,
+     3000,
+     0.3333,
+     1
+    ],
+    [
+     5,
+     "INDEX",
+     "Y",
+     50,
+     500,
+     0.1,
+     null,
+     3000,
+     0.3333,
+     1
+    ],
+    [
+     6,
+     "INDEX",
+     "Z",
+     20,
+     200,
+     0.1,
+     null,
+     3000,
+     0.3333,
+     1
+    ],
+    [
+     7,
+     "ALPHA",
+     "X",
+     0,
+     1000,
+     0,
+     100,
+     4000,
+     0,
+     1
+    ],
+    [
+     8,
+     "ALPHA",
+     "Y",
+     100,
+     500,
+     0.2,
+     50,
+     4000,
+     0.5,
+     1
+    ],
+    [
+     9,
+     "ALPHA",
+     "Z",
+     40,
+     200,
+     0.2,
+     0,
+     4000,
+     0.5,
+     1
+    ],
+    [
+     10,
+     "BETA",
+     "X",
+     50,
+     1000,
+     0.05,
+     50,
+     1500,
+     0.3333,
+     0.3333
+    ],
+    [
+     11,
+     "BETA",
+     "Z",
+     20,
+     200,
+     0.1,
+     20,
+     1500,
+     0.6667,
+     0.3333
+    ],
+    [
+     12,
+     "INDEX",
+     "X",
+     100,
+     1000,
+     0.1,
+     100,
+     3000,
+     0.3333,
+     1
+    ],
+    [
+     13,
+     "INDEX",
+     "Y",
+     50,
+     500,
+     0.1,
+     50,
+     3000,
+     0.3333,
+     1
+    ],
+    [
+     14,
+     "INDEX",
+     "Z",
+     20,
+     200,
+     0.1,
+     20,
+     3000,
+     0.3333,
+     1
+    ],
+    [
+     15,
+     "ALPHA",
+     "Y",
+     100,
+     500,
+     0.2,
+     100,
+     2500,
+     0.8,
+     0.6667
+    ],
+    [
+     16,
+     "ALPHA",
+     "Z",
+     10,
+     200,
+     0.05,
+     40,
+     2500,
+     0.2,
+     0.6667
+    ],
+    [
+     17,
+     "BETA",
+     "X",
+     60,
+     1000,
+     0.06,
+     50,
+     1600,
+     0.375,
+     0.3333
+    ],
+    [
+     18,
+     "BETA",
+     "Z",
+     20,
+     200,
+     0.1,
+     20,
+     1600,
+     0.625,
+     0.3333
+    ],
+    [
+     19,
+     "INDEX",
+     "X",
+     100,
+     1000,
+     0.1,
+     100,
+     3000,
+     0.3333,
+     0.6667
+    ],
+    [
+     20,
+     "INDEX",
+     "Y",
+     50,
+     500,
+     0.1,
+     50,
+     3000,
+     0.3333,
+     0.6667
+    ],
+    [
+     21,
+     "INDEX",
+     "Z",
+     20,
+     200,
+     0.1,
+     20,
+     3000,
+     0.3333,
+     0.6667
+    ]
+   ]
+  },
+  {
+   "id": "8.6#1",
+   "relation": "trades",
+   "columns": {
+    "value": "prev('trades', edge('value'))"
+   },
+   "rows": [
+    [
+     0,
+     "ANN",
+     "X",
+     null
+    ],
+    [
+     1,
+     "ANN",
+     "X",
+     null
+    ],
+    [
+     2,
+     "BOB",
+     "X",
+     null
+    ],
+    [
+     3,
+     "CAT",
+     "Y",
+     null
+    ],
+    [
+     4,
+     "ANN",
+     "X",
+     null
+    ],
+    [
+     5,
+     "CAT",
+     "Y",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "9.4#1",
+   "relation": "customers",
+   "columns": {
+    "rev_share": "edge('customers', 'rev_share')",
+    "prev_rev_share": "prev('customers', edge('rev_share'))",
+    "dst_mcap": "dst('customers', field('mcap'))",
+    "src_mcap": "src('customers', field('mcap'))"
+   },
+   "rows": [
+    [
+     0,
+     "W",
+     "X",
+     0.25,
+     null,
+     null,
+     null
+    ],
+    [
+     1,
+     "X",
+     "Y",
+     0.5,
+     null,
+     null,
+     10000
+    ],
+    [
+     2,
+     "X",
+     "Z",
+     0.2,
+     null,
+     null,
+     10000
+    ],
+    [
+     3,
+     "W",
+     "X",
+     0.4,
+     0.25,
+     10000,
+     10000
+    ],
+    [
+     4,
+     "W",
+     "GOV",
+     0.3,
+     0,
+     null,
+     10000
+    ]
+   ]
+  },
+  {
+   "id": "10.4#1",
+   "relation": "estimates",
+   "columns": {
+    "value": "prev('estimates', edge('eps'))"
+   },
+   "rows": [
+    [
+     0,
+     "A1",
+     "X",
+     null
+    ],
+    [
+     1,
+     "A2",
+     "X",
+     null
+    ],
+    [
+     2,
+     "A1",
+     "X",
+     1
+    ],
+    [
+     3,
+     "A1",
+     "Y",
+     null
+    ],
+    [
+     4,
+     "A1",
+     "X",
+     1.1
+    ],
+    [
+     5,
+     "A2",
+     "Y",
+     null
+    ]
+   ]
+  }
+ ],
+ "equal": [
+  {
+   "id": "6.7#1",
+   "expressions": [
+    "over('holds', edge('shares') / dst(field('shares')))",
+    "over('holds', edge('holds', 'shares') / dst('holds', field('shares')))",
+    "over('holds', edge('shares') / dst(field('shares')))",
+    "over(edge('holds', 'shares') / dst(field('shares')))"
+   ]
+  },
+  {
+   "id": "7.9#1",
+   "expressions": [
+    "over('holds', edge('shares') * dst(close(), at='now'))",
+    "over('holds', edge('shares')) * close()"
+   ]
+  },
+  {
+   "id": "7.9#2",
+   "expressions": [
+    "over('holds', edge('value') * src(rank(over(edge('value'), to='manager')), at='now'), to='manager')",
+    "over('holds', edge('value'), to='manager') * rank(over(edge('holds', 'value'), to='manager'))"
+   ]
+  }
+ ],
+ "refused": [
+  "edge('holds', 'shares') + close()",
+  "over('holds', ts_mean(edge('shares'), 4))",
+  "over('holds', rank(edge('shares')))",
+  "over('holds', close())",
+  "over('holds', over(edge('value'), to='manager'))",
+  "over('holds', edge('shares')) + over(edge('value'), to='manager')",
+  "edge('shares') * 2",
+  "over('holds', edge('price'))",
+  "over('owners', edge('shares'))",
+  "known('holds', over(edge('value'), to='manager'))",
+  "dst('holds', close(), at='then')",
+  "over('customers', edge('rev_share'), to='stock')",
+  "over('holds', edge('shares'), to='fund')",
+  "over('holds', edge('shares'), how='biggest')",
+  "over('holds', edge('shares'), to='manager', how='sources')",
+  "over('holds', edge('shares'), how='targets')",
+  "over('holds', edge('shares'), window=0)",
+  "over('holds', edge('shares'), where=close())",
+  "prev('holds', edge('shares'), 0)",
+  "prev('holds', close())",
+  "src('ideas', over('holds', edge('holds', 'value'), to='manager'))",
+  "edge('holds', 'shares') * edge('trades', 'buy')"
+ ],
+ "unchecked_refusals": [
+  "group_demean(over(edge('holds', 'value'), to='manager'), 'sector')",
+  "over(edge('holds', 'value'), to='manager')"
+ ],
+ "now_valid": [
+  "rank(over(edge('holds', 'value'), to='manager'))",
+  "over('holds', edge('shares'), window=21)",
+  "over('trades', edge('buy'), to='insider', window=126)",
+  "over('trades', edge('value') * edge('buy'))"
+ ],
+ "questions": [
+  {
+   "n": 1,
+   "question": "Institutional ownership",
+   "expression": "over('holds', edge('shares') / dst(field('shares')))",
+   "about": "stock"
+  },
+  {
+   "n": 2,
+   "question": "Number of holders",
+   "expression": "over('holds', edge('shares') > 0)",
+   "about": "stock"
+  },
+  {
+   "n": 3,
+   "question": "Change in ownership since the previous 13Fs",
+   "expression": "let s = edge('shares') / dst(field('shares')) in over('holds', s - prev(s))",
+   "about": "stock"
+  },
+  {
+   "n": 4,
+   "question": "Net new holders",
+   "expression": "let n = edge('shares') in over('holds', (n > 0) & (prev(n) == 0)) - over('holds', (n == 0) & (prev(n) > 0))",
+   "about": "stock"
+  },
+  {
+   "n": 5,
+   "question": "Share of the managers that changed their position who raised it",
+   "expression": "let s = edge('shares') / dst(field('shares')) in over('holds', s > prev(s)) / over('holds', s != prev(s))",
+   "about": "stock"
+  },
+  {
+   "n": 6,
+   "question": "Concentration of ownership (HHI of the stakes)",
+   "expression": "let s = edge('shares') / dst(field('shares')) in over('holds', s ** 2) / over('holds', s) ** 2",
+   "about": "stock"
+  },
+  {
+   "n": 7,
+   "question": "The largest holder's stake",
+   "expression": "over('holds', edge('shares') / dst(field('shares')), how='max')",
+   "about": "stock"
+  },
+  {
+   "n": 8,
+   "question": "Ownership by holders of 5% or more",
+   "expression": "let s = edge('shares') / dst(field('shares')) in over('holds', s, where=s >= 0.05)",
+   "about": "stock"
+  },
+  {
+   "n": 9,
+   "question": "Median position in dollars, among holders",
+   "expression": "over('holds', edge('value'), how='median', where=edge('shares') > 0)",
+   "about": "stock"
+  },
+  {
+   "n": 10,
+   "question": "Conviction: mean weight in its holders' books",
+   "expression": "let val = edge('value') in over('holds', val / src(over(val, to='manager')), how='mean', where=edge('shares') > 0)",
+   "about": "stock"
+  },
+  {
+   "n": 11,
+   "question": "Ownership by the largest tenth of managers today",
+   "expression": "over('holds', edge('shares') / dst(field('shares')) * src(rank(over(edge('value'), to='manager')) > 0.9, at='now'))",
+   "about": "stock"
+  },
+  {
+   "n": 12,
+   "question": "The largest holder's share of all institutional holdings",
+   "expression": "let s = edge('shares') / dst(field('shares')) in over('holds', s / dst(over(s), at='now'), how='max')",
+   "about": "stock"
+  },
+  {
+   "n": 13,
+   "question": "Ownership through each manager's largest position",
+   "expression": "let val = edge('value'), w = val / src(over(val, to='manager')) in over('holds', edge('shares') / dst(field('shares')), where=w == src(over(w, to='manager', how='max')))",
+   "about": "stock"
+  },
+  {
+   "n": 14,
+   "question": "Buying, weighted by each manager's rank on the return of its book over 63 sessions",
+   "expression": "let val = edge('value'), w = val / src(over(val, to='manager')), s = edge('shares') / dst(field('shares')), skill = ts_mean(over(w * dst(field('ret'), at='now'), to='manager'), 63) in over('holds', (s - prev(s)) * src(rank(skill), at='now'))",
+   "about": "stock"
+  },
+  {
+   "n": 15,
+   "question": "Return today of the books that hold each stock (co-ownership)",
+   "expression": "let val = edge('value'), w = val / src(over(val, to='manager')), s = edge('shares') / dst(field('shares')), r = field('ret'), b = over(w * dst(r, at='now'), to='manager') in over('holds', s * src(b, at='now')) - over('holds', s * w * dst(r, at='now'))",
+   "about": "stock"
+  },
+  {
+   "n": 16,
+   "question": "Ownership by managers that have held the stock for four filings running",
+   "expression": "let n = edge('shares') in over('holds', n / dst(field('shares')), where=(prev(n) > 0) & (prev(n, 2) > 0) & (prev(n, 3) > 0))",
+   "about": "stock"
+  },
+  {
+   "n": 17,
+   "question": "Ownership by the third of managers with the lowest turnover",
+   "expression": "let stake = edge('shares') / dst(field('shares')), book = over(edge('value'), to='manager'), turn = over(abs(stake - prev(stake)) * dst(field('mcap')), to='manager') / ((book + prev(book)) / 2) in over('holds', stake * src(rank(turn) <= 1 / 3))",
+   "about": "stock"
+  },
+  {
+   "n": 18,
+   "question": "Book",
+   "expression": "over(edge('holds', 'value'), to='manager')",
+   "about": "manager"
+  },
+  {
+   "n": 19,
+   "question": "Number of positions",
+   "expression": "over('holds', edge('shares') > 0, to='manager')",
+   "about": "manager"
+  },
+  {
+   "n": 20,
+   "question": "Concentration of the book",
+   "expression": "let val = edge('holds', 'value'), w = val / src(over(val, to='manager')) in over(w ** 2, to='manager')",
+   "about": "manager"
+  },
+  {
+   "n": 21,
+   "question": "Weight of the largest position",
+   "expression": "let val = edge('holds', 'value') in over(val / src(over(val, to='manager')), to='manager', how='max')",
+   "about": "manager"
+  },
+  {
+   "n": 22,
+   "question": "Return of the book today",
+   "expression": "let val = edge('holds', 'value') in over(val / src(over(val, to='manager')) * dst(field('ret'), at='now'), to='manager')",
+   "about": "manager"
+  },
+  {
+   "n": 23,
+   "question": "The book at today's prices",
+   "expression": "over('holds', edge('value') / dst(close()) * dst(close(), at='now'), to='manager')",
+   "about": "manager"
+  },
+  {
+   "n": 24,
+   "question": "Style: mean log market cap of the holdings",
+   "expression": "let val = edge('holds', 'value') in over(val / src(over(val, to='manager')) * dst(log(field('mcap')), at='now'), to='manager')",
+   "about": "manager"
+  },
+  {
+   "n": 25,
+   "question": "Turnover since the previous 13F",
+   "expression": "let stake = edge('holds', 'shares') / dst(field('shares')), book = over(edge('value'), to='manager'), traded = over(abs(stake - prev(stake)) * dst(field('mcap')), to='manager') in traded / ((book + prev(book)) / 2)",
+   "about": "manager"
+  },
+  {
+   "n": 26,
+   "question": "Net trading in dollars: the book less the previous book at the new prices",
+   "expression": "let val = edge('holds', 'value'), p = close() in over(val, to='manager') - over(prev(val / dst(p)) * dst(p), to='manager')",
+   "about": "manager"
+  },
+  {
+   "n": 27,
+   "question": "Active share against the cap-weighted market",
+   "expression": "let val = edge('holds', 'value'), w = val / src(over(val, to='manager')), bw = field('mcap') / group_sum(field('mcap'), 'all') in (over(abs(w - dst(bw)), to='manager') + 1 - over(dst(bw), to='manager')) / 2",
+   "about": "manager"
+  },
+  {
+   "n": 28,
+   "question": "Book four filings ago",
+   "expression": "prev('holds', over(edge('value'), to='manager'), 4)",
+   "about": "manager"
+  },
+  {
+   "n": 29,
+   "question": "Change in concentration since the previous 13F",
+   "expression": "let val = edge('holds', 'value'), hhi = over((val / src(over(val, to='manager'))) ** 2, to='manager') in hhi - prev(hhi)",
+   "about": "manager"
+  },
+  {
+   "n": 30,
+   "question": "Mean book over the last four filings",
+   "expression": "let book = over(edge('holds', 'value'), to='manager') in (book + prev(book) + prev(book, 2) + prev(book, 3)) / 4",
+   "about": "manager"
+  },
+  {
+   "n": 31,
+   "question": "Net buying over market cap, 63 sessions",
+   "expression": "over('trades', edge('value') * (edge('buy') - edge('sell')), window=63) / field('mcap')",
+   "about": "stock"
+  },
+  {
+   "n": 32,
+   "question": "Distinct buyers, 126 sessions",
+   "expression": "over('trades', edge('buy'), how='sources', window=126)",
+   "about": "stock"
+  },
+  {
+   "n": 33,
+   "question": "Three or more insiders buying within 21 sessions",
+   "expression": "over('trades', edge('buy'), how='sources', window=21) >= 3",
+   "about": "stock"
+  },
+  {
+   "n": 34,
+   "question": "Mean size of a buy, 126 sessions",
+   "expression": "over('trades', edge('value'), how='mean', where=edge('buy'), window=126)",
+   "about": "stock"
+  },
+  {
+   "n": 35,
+   "question": "Largest buy, 126 sessions",
+   "expression": "over('trades', edge('value'), how='max', where=edge('buy'), window=126)",
+   "about": "stock"
+  },
+  {
+   "n": 36,
+   "question": "Buys by insiders making their first buy in 504 sessions",
+   "expression": "over('trades', edge('buy') * (src(over(edge('buy'), to='insider', window=504)) == 1), window=21)",
+   "about": "stock"
+  },
+  {
+   "n": 37,
+   "question": "Each insider's trades between 231 and 273 sessions ago (a routine trader repeats each year)",
+   "expression": "let age = dst(field('session'), at='now') - dst(field('session')) in over('trades', 1, to='insider', how='count', where=(age >= 231) & (age < 273))",
+   "about": "insider"
+  },
+  {
+   "n": 38,
+   "question": "Number of stocks each insider traded, 504 sessions",
+   "expression": "over('trades', 1, to='insider', how='targets', window=504)",
+   "about": "insider"
+  },
+  {
+   "n": 39,
+   "question": "Dollars bought by the CEO or CFO, 126 sessions",
+   "expression": "over('trades', edge('value'), where=edge('buy') * edge('ceo_cfo'), window=126)",
+   "about": "stock"
+  },
+  {
+   "n": 40,
+   "question": "Distinct officers buying, 126 sessions",
+   "expression": "over('trades', edge('buy') * edge('officer'), how='sources', window=126)",
+   "about": "stock"
+  },
+  {
+   "n": 41,
+   "question": "Net buying over market cap, 63 sessions, leaving out 10% owners",
+   "expression": "over('trades', edge('value') * (edge('buy') - edge('sell')), where=edge('tenpct') == 0, window=63) / field('mcap')",
+   "about": "stock"
+  },
+  {
+   "n": 42,
+   "question": "Share of the buyers who are officers, 126 sessions",
+   "expression": "over('trades', edge('buy') * edge('officer'), how='sources', window=126) / over('trades', edge('buy'), how='sources', window=126)",
+   "about": "stock"
+  },
+  {
+   "n": 43,
+   "question": "Buys weighted by the insider's record: the mean return of the stocks it bought in the last 126 sessions",
+   "expression": "let rec = ts_mean(over('trades', edge('buy') * dst(field('ret'), at='now'), to='insider', window=126), 63) in over('trades', edge('buy') * src(rec, at='now'), window=21)",
+   "about": "stock"
+  },
+  {
+   "n": 44,
+   "question": "Number of analysts",
+   "expression": "over('estimates', 1)",
+   "about": "stock"
+  },
+  {
+   "n": 45,
+   "question": "Consensus: mean",
+   "expression": "over('estimates', edge('eps'), how='mean')",
+   "about": "stock"
+  },
+  {
+   "n": 46,
+   "question": "Consensus: median",
+   "expression": "over('estimates', edge('eps'), how='median')",
+   "about": "stock"
+  },
+  {
+   "n": 47,
+   "question": "Dispersion",
+   "expression": "over('estimates', edge('eps'), how='std') / abs(over('estimates', edge('eps'), how='mean'))",
+   "about": "stock"
+  },
+  {
+   "n": 48,
+   "question": "High less low",
+   "expression": "over('estimates', edge('eps'), how='max') - over('estimates', edge('eps'), how='min')",
+   "about": "stock"
+  },
+  {
+   "n": 49,
+   "question": "Revisions up less revisions down, 21 sessions",
+   "expression": "let e = edge('estimates', 'eps') in over(e > prev(e), window=21) - over(e < prev(e), window=21)",
+   "about": "stock"
+  },
+  {
+   "n": 50,
+   "question": "Mean revision, 21 sessions",
+   "expression": "let e = edge('estimates', 'eps') in over((e - prev(e)) / abs(prev(e)), how='mean', window=21)",
+   "about": "stock"
+  },
+  {
+   "n": 51,
+   "question": "Mean rating, a hold counting as 0",
+   "expression": "over('estimates', edge('rating'), how='mean')",
+   "about": "stock"
+  },
+  {
+   "n": 52,
+   "question": "Upgrades less downgrades, 21 sessions",
+   "expression": "let r = edge('estimates', 'rating') in over(r > prev(r), window=21) - over(r < prev(r), window=21)",
+   "about": "stock"
+  },
+  {
+   "n": 53,
+   "question": "Boldness: mean distance of an estimate from the consensus of the day before it",
+   "expression": "let e = edge('estimates', 'eps') in over(abs(e - dst(delay(over(e, how='mean'), 1))), how='mean')",
+   "about": "stock"
+  },
+  {
+   "n": 54,
+   "question": "Share of the estimates that are newer than 63 sessions",
+   "expression": "over('estimates', 1, window=63) / over('estimates', 1)",
+   "about": "stock"
+  },
+  {
+   "n": 55,
+   "question": "Stocks each analyst covers",
+   "expression": "over('estimates', 1, to='analyst')",
+   "about": "analyst"
+  },
+  {
+   "n": 56,
+   "question": "Return today of each analyst's ratings",
+   "expression": "over('estimates', edge('rating') * dst(field('ret'), at='now'), to='analyst')",
+   "about": "analyst"
+  },
+  {
+   "n": 57,
+   "question": "Consensus weighted by each analyst's past accuracy, from the second relation 'errors'",
+   "expression": "let acc = over('errors', edge('errors', 'abs_err'), to='analyst', how='mean', window=504), wt = 1 / src('estimates', acc, at='now') in over('estimates', edge('estimates', 'eps') * wt) / over('estimates', wt)",
+   "about": "stock"
+  },
+  {
+   "n": 58,
+   "question": "Change in the consensus over 21 sessions, over the price",
+   "expression": "let c = over('estimates', edge('eps'), how='mean') in (c - delay(c, 21)) / close()",
+   "about": "stock"
+  },
+  {
+   "n": 59,
+   "question": "Mean return today of the stocks that share an analyst with this one, itself included (two links)",
+   "expression": "over('estimates', src(over(dst(field('ret'), at='now'), to='analyst', how='mean'), at='now'), how='mean')",
+   "about": "stock"
+  },
+  {
+   "n": 60,
+   "question": "Net open ideas",
+   "expression": "over('ideas', edge('dir'))",
+   "about": "stock"
+  },
+  {
+   "n": 61,
+   "question": "Contributors with an open idea",
+   "expression": "over('ideas', 1, how='sources')",
+   "about": "stock"
+  },
+  {
+   "n": 62,
+   "question": "Ideas opened in the last 5 sessions",
+   "expression": "over('ideas', edge('dir'), window=5)",
+   "about": "stock"
+  },
+  {
+   "n": 63,
+   "question": "Return today of each contributor's open ideas",
+   "expression": "over('ideas', edge('dir') * dst(field('ret'), at='now'), to='contributor')",
+   "about": "contributor"
+  },
+  {
+   "n": 64,
+   "question": "Open ideas weighted by the contributor's mean return over 21 sessions",
+   "expression": "let pnl = over('ideas', edge('dir') * dst(field('ret'), at='now'), to='contributor') in over('ideas', edge('dir') * src(ts_mean(pnl, 21), at='now'))",
+   "about": "stock"
+  },
+  {
+   "n": 65,
+   "question": "Open ideas, fading with age (half as much every 10 sessions)",
+   "expression": "let age = dst(field('session'), at='now') - dst(field('session')) in over('ideas', edge('dir') * 0.5 ** (age / 10))",
+   "about": "stock"
+  },
+  {
+   "n": 66,
+   "question": "Net open ideas from the top half of contributors by mean return over 21 sessions",
+   "expression": "let pnl = over('ideas', edge('dir') * dst(field('ret'), at='now'), to='contributor') in over('ideas', edge('dir'), where=src(rank(ts_mean(pnl, 21)), at='now') > 0.5)",
+   "about": "stock"
+  },
+  {
+   "n": 67,
+   "question": "Customers' return today, weighted by revenue share",
+   "expression": "let rs = edge('customers', 'rev_share') in over(rs * dst(field('ret'), at='now'), to='supplier') / over(rs, to='supplier')",
+   "about": "stock"
+  },
+  {
+   "n": 68,
+   "question": "Suppliers' return today, for each customer",
+   "expression": "let rs = edge('customers', 'rev_share') in over(rs * src(field('ret'), at='now')) / over(rs)",
+   "about": "stock"
+  },
+  {
+   "n": 69,
+   "question": "Return of the customers' customers (two links)",
+   "expression": "let rs = edge('customers', 'rev_share'), cm = over(rs * dst(field('ret'), at='now'), to='supplier') in over(rs * dst(cm, at='now'), to='supplier')",
+   "about": "stock"
+  },
+  {
+   "n": 70,
+   "question": "Number of named customers",
+   "expression": "over('customers', 1, to='supplier')",
+   "about": "stock"
+  },
+  {
+   "n": 71,
+   "question": "Customer concentration",
+   "expression": "over('customers', edge('rev_share') ** 2, to='supplier')",
+   "about": "stock"
+  },
+  {
+   "n": 72,
+   "question": "Change in a customer's share since the previous 10-K, added up",
+   "expression": "let rs = edge('customers', 'rev_share') in over(rs - prev(rs), to='supplier')",
+   "about": "stock"
+  },
+  {
+   "n": 73,
+   "question": "A characteristic less its peers' weighted mean",
+   "expression": "let sim = edge('peers', 'sim'), x = log(field('mcap')) in x - over(sim * dst(x, at='now'), to='focal') / over(sim, to='focal')",
+   "about": "stock"
+  },
+  {
+   "n": 74,
+   "question": "Peers' median of a characteristic",
+   "expression": "over('peers', dst(log(field('mcap')), at='now'), to='focal', how='median')",
+   "about": "stock"
+  },
+  {
+   "n": 75,
+   "question": "Value of an owner's stakes at today's market caps",
+   "expression": "over('owns', edge('stake') * dst(field('mcap'), at='now'), to='owner')",
+   "about": "stock"
+  },
+  {
+   "n": 76,
+   "question": "Return today of each industry, from the stocks with one segment",
+   "expression": "over('segments', dst(field('ret'), at='now'), to='industry', how='mean', where=edge('share') == 1)",
+   "about": "industry"
+  },
+  {
+   "n": 77,
+   "question": "Return today of a stock's industries, weighted by its segment shares (two links)",
+   "expression": "let sh = edge('segments', 'share'), ir = over(dst(field('ret'), at='now'), to='industry', how='mean', where=sh == 1) in over(sh * src(ir, at='now'))",
+   "about": "stock"
+  }
+ ]
+}

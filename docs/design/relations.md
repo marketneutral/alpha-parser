@@ -1,153 +1,133 @@
-# Relations: entities and the edges between them
+# Relations: the design, and how it was checked
 
-*A design and a working prototype (branch `relations`: `src/qex/relations.py`, `src/qex/domains.py`,
-`tests/test_relations.py`). Not released; no existing expression changes.*
+[The functions and their examples →](../language/ops/relations.md)
 
 ## Why
 
-Some facts are not about a stock. A 13F says what a **manager** holds; a Form 4 says what an **insider** traded.
-Until now the data layer turned them into per-stock fields (`inst_ownership`, `inst_transient_share`,
-`insider_buyers_21d`, a crowding score), and every such field fixed research choices where the search cannot reach
-them: a threshold, a window, a weighting. The rule we want is the opposite: **the data layer carries facts and when
-they were known; every choice is written in qex.** That needs qex to see the managers.
+A panel indexed by date and stock cannot hold a fact about a manager, a stock and a quarter together. The usual way
+round that is to add such facts up in the data layer: "the fraction of each stock held by institutions" fits the
+panel. But every such field freezes choices (which managers, what weights, what window) where no expression can
+change them. A relation brings the facts themselves into the language, and the expression does the adding up.
+
+qex 0.25 did this with two kinds of relation (snapshots and events), four kinds of value and six functions. 0.26
+replaces that with one model that has fewer ideas and covers more.
 
 ## The model
 
-- **Entities.** Stocks, and the sources of a relation (managers, insiders, later funds).
-- **A relation** is a set of dated edges from a source to a stock, in **snapshots**: a source's whole set of edges for
-  a period (a manager's 13F for a quarter). Each edge has attributes (`shares`, `value`).
-- **Known.** The data gives each snapshot the session from which it counts (a 13F: the session after it was filed).
-  A snapshot is **current** from then while it is its source's latest period known and its period ended at most the
-  relation's `stale_days` before (200 for 13F).
-- **A snapshot's edges include the ones that ended**: a stock the source held in its previous snapshot and not in
-  this one is an edge with attributes 0, so a change sees an exit.
+1. **One table shape.** Every relation is a table of edges: `source`, `target`, `asof`, `known`, `until`, `prev`,
+   and numeric attributes. An edge counts on date d when `known <= d < until`. A loader fills the columns; the
+   language never asks what kind of dataset it was.
+2. **Two kinds of value.** A node value is a number per node per date; a node is a stock or one of the relation's
+   sources. An edge value is a number per edge.
+3. **Five functions.** `edge`, `dst`, `src`, `prev`, `over`.
+4. **Four arguments do the rest.** `at='now'` on `dst` and `src` reads a node's number on the date being evaluated.
+   A count on `prev`, and `prev` on a source's number, step back by filings. `where=` on `over` says which edges
+   take part. `how=` has `min`, `max`, `median`, `std` and `targets` beside `sum`, `count`, `mean` and `sources`.
 
-The data layer's whole job for a relation: identity (which filer, which stock), cleaning, and the known dates.
-Nothing aggregated.
-
-## What an expression can be about
-
-| it is about | one value per | written |
-|---|---|---|
-| stocks | date and stock | every expression until now |
-| a source's snapshots | snapshot (manager and quarter) | `over(rel, e, to='source')` |
-| sources, day by day | date and source | `known(rel, m)` |
-| edges | edge of a snapshot (one holding in one 13F) | `edge`, `dst`, `src`, `prev` |
-
-## The operators
-
-| operator | gives | meaning |
-|---|---|---|
-| `edge('shares')` | edges | an attribute of each edge |
-| `dst(x)` | edges | a stock expression on the edges: its value at the end of each snapshot's period |
-| `src(m)` | edges | a source expression on its edges |
-| `prev(e)` | edges | the same edge in the source's previous snapshot: 0 if it had one without the edge, missing if it had none |
-| `over(e, to='manager')` | snapshots | each snapshot's edges added up |
-| `over(e)` | stocks | the edges into each stock added up, each day, over each source's current snapshot |
-| `known(m)` | sources, daily | each source's current snapshot's value, day by day |
-
-`over` takes `how='sum'` (default), `'count'` (edges with a value that is not 0 or missing) or `'mean'`; `to=` is
-`'stock'` (default), `'source'`, or the relation's own word for its sources (`'manager'` for `holds`).
-
-**The relation is named once.** Every operator takes the relation's name first (`over('holds', e)`,
-`edge('holds', 'shares')`); one written without it belongs to the relation the expression names elsewhere, usually in
-the last `over`. An expression that names two relations must name each operator's; one that names none is refused.
-
-Every existing operator is unchanged and works wherever it has a meaning: arithmetic, comparisons, `where`, the math
-functions edge by edge or snapshot by snapshot; time-series operators along a source's snapshots
-(`ts_mean(x, 4)`: its last four quarters) or along days; cross-sectional operators across the sources of a day.
+What 0.25 had that is gone: the per-quarter kind of value, indexed (quarter, manager); the function `known`, which
+laid it out by date; and the split between snapshots and events, with its table of which function worked on which.
 
 ## Point in time
 
-- `over(..., to='stock')` and `known()` use current snapshots only: a day's value uses nothing filed after it.
-- A snapshot's own values (its edges, its totals, its change from the previous one) are known when it is.
-- **A comparison across sources is not.** On the day one 13F is filed, most others for the quarter are not in. So a
-  cross-sectional operator is refused on per-snapshot values and allowed on `known(...)`, where `rank` ranks among the
-  sources current that day; `src` of a daily value takes it on the day the snapshot became known and holds it for the
-  snapshot's life. (This is the rule data-manager's 13F labels already follow.)
+Three rules, and no other, keep an expression from seeing the future:
 
-## Checked when parsed
+- an edge counts from its `known` session, never before;
+- an edge's `prev` never names an edge that became known later than the edge itself (the loader leaves it empty);
+- a number read with the default `at='edge'` is read on the edge's own date (`asof` for a stock's number, `known`
+  for a source's), and one read with `at='now'` is the date's own.
 
-`domains.py` gives every expression a domain and refuses what does not fit, naming the part and what to write:
-combining parts about different things, a time-series operator on edges (`prev` is an edge's past), a
-cross-sectional operator on snapshots (wrap in `known`) or on edges (add them up first), any other operator off
-stocks. An expression with no relation operator is not checked at all.
+The test of it: choose a date, remove every edge that became known after it and empty every `until` after it. No
+output on or before the date may change. This runs on six dates of the toy for every one of the 77 questions and
+for the crowding score.
 
-## Examples (13F: `holds`, managers to stocks)
+## Loaders
 
-```
-ownership = over('holds', edge('shares') / dst(field('shares')))
-holders   = over('holds', edge('shares') / dst(field('shares')) > 0, how='count')
-```
+`Relation.from_frames` is for a dataset of periodic filings, as a data layer writes 13F: a table of holdings
+(manager, quarter, stock, attributes) and a table of filings (manager, quarter, the session known). It sets, for
+each edge:
 
-Fast money, the crowding score, whole:
+- `asof`: the quarter's end; `known`: the filing's;
+- `until`: the earliest `known` among the same manager's filings for later quarters, or 201 days after the
+  quarter's end, whichever comes first;
+- `prev`: the edge of the same manager and stock for the quarter before; `zero` where the manager filed for that
+  quarter without the stock; empty where it did not file. A manager has filed for the quarter before only if that
+  filing became known on or before this one;
+- a closing edge, with every attribute 0, for each stock in the manager's filing for the quarter before and not in
+  this one.
 
-```
-let stake  = edge('shares') / dst(field('shares')),          # each holding as a share of the company
-    val    = edge('value'),
-    book   = over(val, to='manager'),                        # a manager's book, per 13F
-    w      = val / src(book),                                # a holding's weight in its book
-    hhi    = over(w ** 2, to='manager'),                     # the manager's concentration
-    traded = over(abs(stake - prev(stake)) * dst(field('mcap')), to='manager'),
-    turn   = ts_mean(traded / ((book + delay(book, 1)) / 2), 4),      # its turnover, last 4 quarters
-    cw     = field('mcap') / sqrt(group_sum(field('mcap') ** 2, 'all')),
-    sim    = over(w * dst(cw), to='manager') / sqrt(hhi),    # its similarity to the market
-    pt = rank(known(turn)), ph = rank(known(hhi)), ps = rank(known(sim)),
-    indexer = ((pt <= 1 / 3) & (ph <= 1 / 3)) | (ps >= 0.8),
-    weight  = where(indexer, 0, pt ** 3 * ph)
-in over('holds', min(stake, 0.05) * src(weight))
-```
+`Relation.from_events` is for dated events (insider trades): `asof = known`, no `until`, no `prev`.
+`Relation.from_table` and `from_csv` take a table already in the relation's shape. Customers, analyst estimates,
+ideas and cross-holdings fit the same columns; their loaders belong to whoever has the data.
 
-The cap (0.05), the powers, who counts as index-like and the reference group are all written, so an alpha can change
-any of them. `complexity()` charges it 56 operators.
+A relation says what its ends are called (`declare`, or by being constructed), so that the kinds in an expression
+can be checked when it is parsed, before any data is read.
 
-## What the prototype shows (panel df0d2f85, 13F 2013-06 to 2021-12)
+## How it is computed
 
-35 million edges, 9,384 managers, 8,822 stocks, 35 quarters; loaded in 28 seconds.
+- **An edge value that does not change** (no `at='now'` in it) is one number per edge. For `sum`, `count`, `mean`,
+  `sources` and `targets`, an edge comes in on its `known` session and goes out on the first session on or after
+  its `until`, or after `window` sessions; a compensated running total along the dates gives every date.
+- **`min`, `max`, `median`, `std`**, and **any value read with `at='now'`**, are worked out date by date on the
+  edges that count that date, about a million of the 35 million for 13F. A value read with `at='now'` is never a
+  table: there would be a column per edge for every date.
+- **`prev` on a source's number** finds, for each date and source, the row of its `n`-th latest update and reads
+  the number on the row before.
+- Sums are in 64-bit floats whatever the edges are stored in. A data layer's relation is stored in 32 bits by
+  default (`dtype=`), a table given directly in 64.
 
-| expression | against | result |
-|---|---|---|
-| ownership | the panel's `inst_ownership`, 4 days, every stock | equal on all 8,822 |
-| holders | `inst_holders` | equal on all 8,822 |
-| holder HHI | `inst_hhi` | equal on 97% to 100%; the rest are single-holder dust (ownership under 1e-7), a rounding limit |
-| a manager's book, HHI, index similarity | `institution_profiles` | equal (book, HHI 100%; similarity 99.9%) |
-| a manager's turnover | `turnover_4q` | rank correlation 0.99: the expression uses the change in stake, the panel split-adjusted shares |
-| fast money, one expression | the crowding study's exact score, 5 days, US 3000 | rank correlation 0.96 to 0.99 |
+## How it was checked
 
-Each `over(..., to='stock')` takes under 2 seconds for the whole history; fast money, 13 seconds.
+**The contract is a set of examples.** The specification this was built from carries a pandas reference model and,
+made from its own text, a file of test cases: nine toy relations, 70 worked examples with their expected outputs,
+3 sets of expressions that must be equal, 22 that must be refused when parsed, 4 that 0.25 refused and must now
+run, and 77 common questions (of 13F holdings, insider trades, analyst estimates, alpha capture, customer links,
+peers, cross-holdings and industry segments) that must each parse, evaluate and be about the right set. All of it
+is `tests/test_relations_spec.py`, with the identities and the look-ahead test above.
 
-The fast-money differences are the design's, not errors: managers are ranked among those current each day (the
-study ranks among a quarter's filers, including those not yet filed), stakes are over shares at the quarter's end
-(the study: on the formation day), and a manager whose new 13F is not in yet still counts with its last one.
+**Against 0.25 on real data**: 35,132,370 13F edges (9,384 managers, 35 quarters) and 2,323,416 insider trades, on
+2,587 dates by 17,093 stocks.
 
-## Events (insider trades)
+| What | Result |
+|---|---|
+| Edges loaded | the same count as 0.25 for both relations |
+| Ownership, number of holders, the largest tenth of managers, both insider recipes | equal to 0.25 on every date and stock, to the last bit |
+| Conviction, with `where=val != 0` | equal to 0.25; a stock that is never a target is now missing where 0.25 gave 0 |
+| A manager's book, concentration and similarity to the market | equal to 0.25's `known(...)` on every date and manager |
+| Net new holders, change in ownership, dollars traded | equal to 0.25 once 0.25's links to a 13F that became known later are put back (below) |
+| Holder concentration | equal but for rounding: the relative difference is at most 2e-12 where ownership is above 0.1% (the edges are added up in a different order) |
+| Turnover over four filings | equal to 0.25 (to 4e-15) wherever a manager's filings are consecutive and in order |
+| The crowding score | correlation 0.991 with 0.25's across 9.2 million stock-days; rank correlation 0.994 on a day |
 
-A relation of events (`Events`) has no snapshots: each edge is one dated event. `over(e, window=n)` adds the events
-known in the last n sessions; `how='sources'` counts the distinct sources among them; `dst(x)` is the stock's value
-on the event's session. The panel's insiders.parquet is already this relation (2.3 million trades, 104,685 insiders).
+**0.25 looked ahead in one case, and this does not.** Where a manager's 13F for a quarter became known after its
+13F for the next quarter (917 of 167,416 filings), 0.25 still used the late one as the previous holding of the
+earlier-known one: 244,286 of the 35 million edges. Those edges now have no `prev`. That is the whole difference in
+the three recipes that use `prev` on an edge.
 
-| expression | against | result |
-|---|---|---|
-| `over('trades', edge('buy') * (edge('ceo_cfo') + edge('officer') + edge('director')), how='sources', window=21)` | `insider_buyers_21d`, 2015 to 2021 | equal on 8.0 million stock-days |
-| the same with `sell`, window 126 | `insider_sellers_126d` | equal on 7.5 million |
-| `edge('buy') * edge('ceo_cfo')`, window 63 | `insider_ceo_cfo_buyers_63d` | equal on 7.8 million |
-| `edge('sell') * edge('tenpct')`, window 10 | `insider_10pct_sellers_10d` | equal on 8.0 million |
-| `edge('value') * edge('buy') * ...`, window 1 | `insider_buy_value` | equal on 8.1 million (to 32-bit rounding) |
+**`prev` on a manager's number is not 0.25's `delay` in three cases.** 0.25's `delay(m, 1)` was the previous
+calendar quarter. `prev(m)` is the manager's number on the session before its latest filing became known. They
+differ where a manager skips a quarter (726 filings), files two quarters on the same day (5,619), or files after
+the previous 13F has stopped counting (6,765). And `prev(m)` keeps its number after a manager's last 13F stops
+counting, where 0.25 was missing; nothing reads it there, because the manager has no edge that counts.
 
-About a second each. The panel's 60 windowed insider fields are one pattern with three parameters.
+**Timings** on that data, one expression at a time: ownership 3 s (4 s in 0.25); the 56-operator crowding score
+22 s (14 s); a sum of a value read with `at='now'` into managers 44 s; two links 101 s; `max` 17 s; each insider's
+count over 126 sessions 9 s. `median` takes 5 minutes: it sorts the edges that count on every date, and is the one
+to make faster.
 
-## Limits of the prototype
+**32-bit storage.** Storing the 13F edges in 64 bits instead of 32 changes ownership by at most 1.2e-7 in relative
+terms where ownership is above 0.1%. A ratio of two sums remains unreliable where both are rounding dust (a stock
+whose every holding has been sold): filter on the ownership itself.
 
-- Edge values are 32-bit; a sum over stocks is good to about 1e-15 of what has passed through it, so the ratio of two
-  sums is unreliable where ownership is dust.
-- `over` has sum, count and mean; no max, no "largest ten" (`inst_top10_share` needs a rank within a stock's edges).
-- Two relation shapes: snapshots and events. Events add up to stocks only (not to an insider), and a role is an
-  attribute of the trade, as the Form 4 states it, not an interval of its own.
-- An edge's split-adjusted shares are not in the relation yet, so turnover is from stakes.
+## What it does not do
 
-## Rules for adoption
-
-1. No existing operator changes meaning; expressions without relations parse, evaluate and are charged as before.
-   The test: every sealed qexarena alpha and every alpha_lab result gives identical values and operator counts.
-2. No panel field is removed while a sealed alpha reads it.
-3. Only stock expressions can be an alpha; every other domain is an intermediate step.
+- The top k edges of a node, or a rank among one node's edges. `how='max'` gives the top one and a threshold in
+  `where=` a top group; an exact top k is an attribute from the loader.
+- A stock-by-stock table derived from a relation (nearest neighbours by overlap of holders). Build it outside and
+  load it as a stock-to-stock relation. A sum through shared sources needs no such table: it is two `over` steps.
+- Chains of any length and ownership cycles: each `over` is one link.
+- A mean over many filings without writing each `prev` term.
+- A number read on a date other than the edge's `asof`, its `known`, or the date being evaluated. So "the return
+  over the calendar quarter after a 13F's quarter" is not written; the return of the trades since they became
+  known is, and it is the one that could have been traded on.
+- A value about sources is a table of dates by sources: for 100,000 insiders that is large (about 2 GB for ten
+  years of dates).

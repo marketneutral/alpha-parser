@@ -145,15 +145,16 @@ Each stock's statistical twin: one particular other stock, chosen from history. 
 
 ## Relations
 
-Expressions over the edges between entities: what each manager holds, what each insider traded. Experimental.
+Expressions over the edges between entities: what each manager holds, what each insider traded. A relation is a
+table of dated edges in the data (`data['relations'][name]`); `relation`, each function's first argument, may be
+left out wherever the expression names it in another function.
 [Relations in detail →](ops/relations.md)
 
-- [`edge(attribute)`](ops/relations.md#edge): An attribute of each edge of a relation (a holding's `'shares'`, its `'value'`)
-- [`dst(x)`](ops/relations.md#dst): A stock expression carried onto the edges that point at the stock: its value at the end of each snapshot's period, or on an event's session
-- [`src(m)`](ops/relations.md#src): A source expression (a manager's) carried onto its edges; a daily one is taken the day the snapshot became known
-- [`prev(e)`](ops/relations.md#prev): The same edge in the source's previous snapshot: 0 if the source had one without it, missing if it had none
-- [`over(e, to='stock', how='sum')`](ops/relations.md#over): A relation's edges added up: into each stock, each day, over each source's current snapshot, or per snapshot with `to='source'`; `window=` for events
-- [`known(m)`](ops/relations.md#known): A per-snapshot source value day by day: each source's current snapshot's value, where sources can be ranked
+- [`edge(relation, attribute)`](ops/relations.md#edge): An attribute of each edge of a relation (a holding's `'shares'`, its `'value'`): an edge value
+- [`dst(relation, x, at='edge')`](ops/relations.md#dst): A stock's number on each edge that points at it: on the edge's own date (the quarter end of a 13F), or with `at='now'` on the date being evaluated
+- [`src(relation, m, at='edge')`](ops/relations.md#src): A source's number (a manager's) on each of its edges: on the session the edge became known, or with `at='now'` on the date being evaluated
+- [`prev(relation, v, n=1)`](ops/relations.md#prev): `n` filings back. On an edge value: the same thing on the edge this one replaced (0 where it replaced nothing, missing where there is no previous value). On a source's number: the number before the source's `n`-th latest update
+- [`over(relation, e, to='target', how='sum', where=None, window=None)`](ops/relations.md#over): The edges that count each date, added up into each target (`to='target'`, or the relation's word: `'stock'`) or each source (`to='source'`, or `'manager'`); `how` is `sum`, `count`, `mean`, `min`, `max`, `median`, `std`, `sources` or `targets`; `where=` says which edges take part; `window=` keeps the edges that became known in the last n sessions
 
 ## Estimates
 

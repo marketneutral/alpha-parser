@@ -23,6 +23,10 @@ from qex import qex
 from qex.parser import QexParser
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
+
+from qex.relations import declare                    # the relations the docs' examples name beyond 'holds' and 'trades'
+declare("estimates", "analyst", "stock", "analyst")
+declare("customers", "supplier", "customer", "stock")
 PAGES = sorted(DOCS.rglob("*.md"))
 
 

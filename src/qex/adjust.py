@@ -303,13 +303,15 @@ def _walk(s, fields, seen, found, mode):
         out = FREE
     elif name == "Edge":                                         # a relation's attribute: as filed, nothing adjusted
         out = V(0, False, None)
-    elif name in ("Dst", "Src", "Prev", "Known"):                # a value carried onto edges or along a source's
-        out = w(kids[0])                                         # snapshots keeps what it is: dst(close()) is still an
-    elif name == "Over":                                         # adjusted level
+    elif name in ("Dst", "Src", "Prev"):                         # a value carried onto edges or back along a
+        out = w(kids[0])                                         # source's filings keeps what it is: dst(close()) is
+    elif name == "Over":                                         # still an adjusted level
         v = w(s.e)
-        if s.how in ("count", "sources"):
+        if s.where is not None:
+            w(s.where)
+        if s.how in ("count", "sources", "targets"):
             out = FREE
-        elif s.to == "stock":                                    # one stock's edges added up: its own level, kept
+        elif s.side() == "target":                               # one stock's edges added up: its own level, kept
             out = v
         else:                                                    # a source's edges are of different stocks: adding
             need_free(v, s.e, "over()")                          # their adjusted levels compares them
