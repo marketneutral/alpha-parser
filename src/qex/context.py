@@ -31,10 +31,6 @@ class ComputeContext:
         self.data_hash = None
         self._data = ()                      # the objects data_hash names, held so their ids are not reused
 
-    def get_data_hash(self, data) -> tuple:
-        """The identity of the data the cache is valid for (see the module docstring)."""
-        return _identity(data)[0]
-
     def check(self, data):
         """Clear the cache if data is not the data it was computed on."""
         key, keep = _identity(data)

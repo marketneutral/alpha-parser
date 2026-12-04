@@ -400,7 +400,7 @@ def load_fmp_data(data_dir: Path | str = None) -> 'LazyData':
         result = signal.evaluate(data)
     """
     import json
-    from alpha_parser import LazyData
+    from qex import LazyData
 
     if data_dir is None:
         data_dir = Path(__file__).parent / 'fmp'
@@ -531,7 +531,7 @@ Example usage:
 
 import json
 import pandas as pd
-from alpha_parser import alpha, LazyData
+from qex import alpha, LazyData
 
 # Load field descriptions
 with open('{args.output}/field_descriptions.json') as f:

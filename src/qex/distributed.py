@@ -1,7 +1,7 @@
 """Distributed signal evaluation with Dask and graph visualization."""
 
 from collections import defaultdict
-from typing import Dict, List, Optional, Set, Tuple, Any
+from typing import Dict, List, Optional, Tuple, Any
 
 import pandas as pd
 
@@ -312,8 +312,7 @@ class SignalGraph:
         Requires: pip install dask distributed
         """
         try:
-            from dask.distributed import Client, as_completed
-            import dask
+            from dask.distributed import Client
         except ImportError:
             raise ImportError(
                 "Dask distributed required. Install with: pip install dask distributed"
@@ -370,11 +369,6 @@ class SignalGraph:
         finally:
             if own_client:
                 client.close()
-
-
-def _evaluate_signal(signal: Signal, data: Dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """Worker function to evaluate a signal."""
-    return signal.evaluate(data)
 
 
 def _evaluate_node(signal: Signal, data: Dict[str, pd.DataFrame], dep_keys, *dep_results):

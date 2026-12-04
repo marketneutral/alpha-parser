@@ -9,7 +9,7 @@ import pandas as pd
 from qex.signal import Signal
 from qex.context import compute_context
 from qex.primitives import forward_returns as forward_price_returns
-from .metrics import sharpe_ratio, annualized_return
+from .metrics import sharpe_ratio
 
 
 @dataclass

@@ -1,12 +1,12 @@
 """Multi-factor risk model.
 
-This module implements a multi-factor risk model using alpha-parser signals
+This module implements a multi-factor risk model using qex signals
 for factor exposure computation. The model decomposes stock returns into
 systematic (factor) risk and idiosyncratic (specific) risk.
 
 Example:
-    from alpha_parser import LazyData
-    from alpha_parser.risk import FactorRiskModel
+    from qex import LazyData
+    from qex.risk import FactorRiskModel
     import pandas as pd
 
     data = LazyData({
@@ -29,7 +29,7 @@ Example:
     total_risk, factor_risk, specific_risk = model.portfolio_risk(weights)
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -203,8 +203,6 @@ class FactorRiskModel:
 
         # Results populated after fit()
         self.results_: Optional[RiskModelResults] = None
-        self._style_signals = {}
-        self._industries: List[str] = []
 
     def _compute_style_exposures(
         self,
@@ -298,7 +296,7 @@ class FactorRiskModel:
         industry_exposures = {}
         if self.include_industries:
             print("Computing industry exposures...")
-            industry_exposures, self._industries = self._compute_industry_exposures(
+            industry_exposures, _ = self._compute_industry_exposures(
                 data, full_returns
             )
 

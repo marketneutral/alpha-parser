@@ -25,12 +25,12 @@ import pandas as pd
 # Add src to path for development
 sys.path.insert(0, str(Path(__file__).parent.parent / 'src'))
 
-from alpha_parser import (
+from qex import (
     alpha,
     LazyData,
     compute_context,
 )
-from alpha_parser.risk import (
+from qex.risk import (
     FactorRiskModel,
     FactorDefinition,
     PRICE_ONLY_FACTORS,
