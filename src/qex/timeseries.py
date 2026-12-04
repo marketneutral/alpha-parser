@@ -4,11 +4,9 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
-from scipy import stats
 
 from .signal import Signal
 from .estimate import EstimateOutput, estimate
-from .universe import in_universe
 
 # Default minimum periods for rolling operations (~1 month)
 DEFAULT_MIN_PERIODS = 20

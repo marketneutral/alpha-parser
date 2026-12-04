@@ -1,20 +1,12 @@
 """Base Signal class for all signal expressions."""
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Dict
+from typing import Dict
 
 import pandas as pd
 
 from .context import get_context
 from .universe import universe_token
-
-if TYPE_CHECKING:
-    from .operators import (
-        Add, Sub, Mul, Div, Neg,
-        Greater, Less, GreaterEqual, LessEqual, Equal, NotEqual,
-        And, Or, Not, Constant
-    )
-
 
 class Signal(ABC):
     """Base class for all signal expressions."""

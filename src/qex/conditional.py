@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from .signal import Signal
-from .operators import Constant, _ensure_signal
+from .operators import _ensure_signal
 
 
 class Where(Signal):

@@ -218,9 +218,6 @@ def get_estimator(name: str) -> Estimator:
 
 # --- the operator ---------------------------------------------------------------------------------------------------
 
-_MISSING = object()
-
-
 def estimate(name, output, *inputs, window=None, refit=None, **hyper) -> Signal:
     """estimate(name, output, inputs..., window=, refit=, options...): the `output` of estimator `name` fitted on the
     inputs, a dates x stocks frame like any other value."""

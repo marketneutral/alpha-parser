@@ -5,7 +5,7 @@ import pandas as pd
 
 from .signal import Signal
 from .estimate import EstimateOutput, estimate
-from .universe import in_universe, finite_in_universe, universe_members
+from .universe import in_universe, finite_in_universe
 
 
 class Rank(Signal):
@@ -347,7 +347,6 @@ class PcaFactor(EstimateOutput):
     window = property(lambda self: self.fit.window)
     refit = property(lambda self: self.fit.refit)
     k = property(lambda self: int(self.output[4:]))
-    basis = property(lambda self: self.fit)
 
 
 def pca_factor(signal: Signal, window: int, k: int, refit: int = 21) -> PcaFactor:

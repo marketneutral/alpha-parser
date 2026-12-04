@@ -1,7 +1,7 @@
 """Backtest engine for alpha signals."""
 
 from dataclasses import dataclass
-from typing import Dict, Optional, Union
+from typing import Dict, Optional
 
 import numpy as np
 import pandas as pd
@@ -19,7 +19,6 @@ from .metrics import (
     sortino_ratio,
     fitness,
     margin_bps,
-    Drawdown,
 )
 from qex.primitives import forward_returns as forward_price_returns
 from .book import BookSettings, build_book, hold_untradable
